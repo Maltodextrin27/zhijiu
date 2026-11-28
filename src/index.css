@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-ink: #2b3a32;
+  --color-ink-soft: #6b7a72;
+
+  --color-leaf-50: #f4faf6;
+  --color-leaf-100: #e9f4ed;
+  --color-leaf-200: #d2e8da;
+  --color-leaf-300: #b0d8c0;
+  --color-leaf-400: #86bd9e;
+  --color-leaf-500: #5f9e74;
+  --color-leaf-600: #4b8a61;
+  --color-leaf-700: #3b6f4e;
+
+  --animate-fade-in: fade-in 0.25s ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--color-ink);
+    background-color: #1f2421;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button {
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+}
