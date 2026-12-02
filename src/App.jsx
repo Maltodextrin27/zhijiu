@@ -1,23 +1,148 @@
 import { useEffect, useRef, useState } from 'react'
-import { birdsData } from './data.js'
+import { levelsData, allBirds, quizBirdsByLevel } from './data.js'
 
-const TOTAL_BIRDS = birdsData.length
+// 图鉴数据源 = 10 种关卡鸟 + 109 种名录鸟（共 119 种）
+const ALL_BIRDS = allBirds
+const TOTAL_BIRDS = ALL_BIRDS.length
+const ALL_BIRD_IDS = new Set(ALL_BIRDS.map((bird) => bird.id))
 
-const ALL_QUESTIONS = birdsData.flatMap((bird) =>
-  bird.questions.map((question) => ({
-    ...question,
-    birdId: bird.id,
-    birdName: bird.name,
-  })),
-)
+// 首页「视觉橱窗」精选鸟种（优先选已有实拍图的鸟）
+const HOME_SHOWCASE_BIRDS = ['红嘴蓝鹊', '普通翠鸟', '戴胜', '黄腹山雀', '大杜鹃']
+  .map((name) => ALL_BIRDS.find((bird) => bird.name === name))
+  .filter(Boolean)
+
+// 图鉴进度持久化：{ unlocked: string[], passedBeginner: boolean, passedAdvanced: boolean }
+const STORAGE_KEY = 'zhijiu.progress.v1'
+
+// 启动时读取本地进度；过滤已不存在的鸟 id，数据损坏或读取失败时回退为初始状态
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return { unlocked: new Set(), passedBeginner: false, passedAdvanced: false }
+    const parsed = JSON.parse(raw)
+    const ids = Array.isArray(parsed.unlocked) ? parsed.unlocked : []
+    return {
+      unlocked: new Set(ids.filter((id) => ALL_BIRD_IDS.has(id))),
+      passedBeginner: parsed.passedBeginner === true,
+      passedAdvanced: parsed.passedAdvanced === true,
+    }
+  } catch {
+    return { unlocked: new Set(), passedBeginner: false, passedAdvanced: false }
+  }
+}
+
+const QUESTIONS_PER_LEVEL = 10
+const PASS_THRESHOLD = 5 // 答对 ≥5 视为通过入门挑战，解锁进阶
+const NEW_BIRD_QUOTA = 4 // 每局优先从未点亮鸟中抽出的题数（保底预习新鸟）
+const MIN_IMAGE_QUESTIONS = 2 // 每局尽量保留的图片题数量
+// 关卡元信息。levelsData 里只有入门/进阶，大师关卡在这里补齐，避免 sessionLevel 为 undefined
+const LEVELS_BY_ID = {
+  ...Object.fromEntries(levelsData.map((l) => [l.id, l])),
+  master: { id: 'master', title: '大师挑战' },
+}
+
+// 关卡 → 可出题的鸟（完全按图鉴的 level 标签划分）。大师关卡暂无补题时回退到进阶池
+const LEVEL_POOLS = quizBirdsByLevel
+
+function getLevelBirds(levelId) {
+  const pool = LEVEL_POOLS[levelId]
+  if (pool?.length) return pool
+  if (levelId === 'master') return LEVEL_POOLS.advanced ?? []
+  return []
+}
+
+// Fisher–Yates 洗牌（原地修改并返回，便于链式组合）
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+function toQuestion(question, bird) {
+  return { ...question, birdId: bird.id, birdName: bird.name }
+}
+
+// 新老结合抽题：
+//   1. 只出有题目的鸟（questions.length > 0）；
+//   2. 按通关记录分为「未点亮（新鸟）」与「已点亮（复习）」；
+//   3. 未点亮鸟各抽 1 题，最多 NEW_BIRD_QUOTA 题；其余名额从已点亮题库补齐，
+//      已点亮题库不够时（例如新用户）回退用未点亮鸟的剩余题目；
+//   4. 尽量保留 MIN_IMAGE_QUESTIONS 道图片题；
+//   5. 最终整体打乱。
+function buildSessionQuestions(levelId, unlocked) {
+  const levelBirds = getLevelBirds(levelId)
+  const birds = levelBirds.filter((bird) => bird.questions.length > 0)
+  if (birds.length === 0) return []
+
+  const fresh = shuffle(birds.filter((bird) => !unlocked.has(bird.id)))
+  const reviewed = shuffle(birds.filter((bird) => unlocked.has(bird.id)))
+
+  const picked = []
+  const usedIds = new Set()
+  const push = (question) => {
+    if (picked.length >= QUESTIONS_PER_LEVEL || usedIds.has(question.id)) return
+    picked.push(question)
+    usedIds.add(question.id)
+  }
+
+  // 保底新鸟：每种未点亮的鸟随机抽 1 题
+  for (const bird of fresh.slice(0, NEW_BIRD_QUOTA)) {
+    push(toQuestion(shuffle([...bird.questions])[0], bird))
+  }
+
+  // 复习：已点亮鸟的题目优先，其次用未点亮鸟的剩余题目兜底
+  const fillFrom = (list) => {
+    for (const question of shuffle(list)) {
+      if (picked.length >= QUESTIONS_PER_LEVEL) return
+      push(question)
+    }
+  }
+  fillFrom(reviewed.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
+  fillFrom(fresh.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
+
+  // 图片题保底：名额不足时，替换已选中的非图片题
+  let imageCount = picked.filter((q) => q.optionImages).length
+  if (imageCount < MIN_IMAGE_QUESTIONS) {
+    const spareImages = shuffle(
+      birds
+        .flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird)))
+        .filter((q) => q.optionImages && !usedIds.has(q.id)),
+    )
+    for (const imageQuestion of spareImages) {
+      if (imageCount >= MIN_IMAGE_QUESTIONS) break
+      const target = [...picked].reverse().find((q) => !q.optionImages)
+      if (!target) break
+      usedIds.delete(target.id)
+      picked[picked.indexOf(target)] = imageQuestion
+      usedIds.add(imageQuestion.id)
+      imageCount += 1
+    }
+  }
+
+  return shuffle(picked)
+}
 
 const QUESTION_TYPE_LABELS = {
   sound: '听声辨鸟',
   appearance: '看形识鸟',
+  behavior: '行为特征',
+  habitat: '栖息环境',
+  composite: '复合情境',
+  image: '看图识鸟',
 }
 
 // public 下的图片需带上 Vite base（部署到 GitHub Pages 时为 /zhijiu/）
 const assetUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
+const PLACEHOLDER_IMAGE = '/images/placeholder.png'
+
+const handleImageError = (event) => {
+  const img = event.currentTarget
+  if (img.dataset.fallback === 'true') return
+  img.dataset.fallback = 'true'
+  img.src = assetUrl(PLACEHOLDER_IMAGE)
+}
 
 function BirdIcon({ className = '' }) {
   return (
@@ -102,7 +227,7 @@ function PhoneFrame({ children }) {
   )
 }
 
-function ScreenHeader({ title, subtitle, onBack, progress, total }) {
+function ScreenHeader({ title, subtitle, onBack, progress, total, action }) {
   return (
     <header className="shrink-0 border-b border-leaf-100 bg-white/95 px-4 py-3">
       <div className="flex items-center gap-2">
@@ -127,81 +252,150 @@ function ScreenHeader({ title, subtitle, onBack, progress, total }) {
             />
           </div>
         </div>
+
+        {action}
       </div>
     </header>
   )
 }
 
-function HomePage({ onStart, onOpenDex }) {
+function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
   return (
-    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-8 pt-8">
-      <div className="relative flex flex-1 flex-col justify-center">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-14 h-52 w-52 rounded-full bg-leaf-100/70"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-28 bottom-4 h-44 w-44 rounded-full bg-leaf-50"
-        />
+    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-6 pt-8">
+      <div className="flex flex-1 flex-col justify-center">
+        <div className="relative shrink-0">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-24 -top-14 h-52 w-52 rounded-full bg-leaf-100/70"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-28 bottom-4 h-44 w-44 rounded-full bg-leaf-50"
+          />
 
-        <div className="relative">
-          <div className="flex items-center gap-2.5 text-leaf-600">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-leaf-100">
-              <BirdIcon className="h-5 w-5" />
-            </span>
-            <span className="text-[13px] font-medium tracking-[0.08em] text-ink-soft">
-              杭州常见鸟类
-            </span>
+          <div className="relative">
+            <div className="flex items-center gap-2.5 text-leaf-600">
+              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-leaf-100">
+                <BirdIcon className="h-5 w-5" />
+              </span>
+              <span className="text-[13px] font-medium tracking-[0.08em] text-ink-soft">
+                杭州常见鸟类
+              </span>
+            </div>
+
+            <h1 className="mt-6 text-[52px] font-semibold leading-[1.15] tracking-[0.06em] text-ink">
+              知啾
+            </h1>
+            <p className="mt-3 text-[17px] leading-[1.6] text-ink-soft">
+              三分钟认识身边的鸟
+            </p>
+            <p className="mt-2 text-[13px] leading-[1.6] text-ink-soft/80">
+              共 {TOTAL_BIRDS} 种鸟类 · 每局随机 {QUESTIONS_PER_LEVEL} 题
+            </p>
           </div>
-
-          <h1 className="mt-8 text-[56px] font-semibold leading-[1.15] tracking-[0.06em] text-ink">
-            知啾
-          </h1>
-          <p className="mt-4 text-[17px] leading-[1.6] text-ink-soft">
-            三分钟认识身边的鸟
-          </p>
-          <p className="mt-2 text-[13px] leading-[1.6] text-ink-soft/80">
-            共 {TOTAL_BIRDS} 种鸟类，每答对一题点亮一只
-          </p>
         </div>
+
+        <section className="relative mt-8 shrink-0">
+          <p className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+            看看身边的邻居
+          </p>
+          <div className="hide-scrollbar -mx-6 mt-4 overflow-x-auto px-6 pb-2">
+            <ul className="flex w-max gap-4">
+              {HOME_SHOWCASE_BIRDS.map((bird) => (
+                <li key={bird.id} className="shrink-0">
+                  <div className="flex h-52 w-40 flex-col overflow-hidden rounded-3xl border border-leaf-100 bg-white shadow-[0_14px_30px_-20px_rgba(31,61,42,0.65)]">
+                    <img
+                      src={assetUrl(bird.realImg)}
+                      alt={bird.name}
+                      loading="lazy"
+                      className="aspect-square w-full object-cover"
+                      onError={handleImageError}
+                    />
+                    <p className="flex flex-1 items-center justify-center px-2 text-[14px] font-medium text-ink">
+                      {bird.name}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
       </div>
 
-      <div className="mt-10 flex flex-col gap-3">
+      <div className="flex shrink-0 flex-col gap-2.5 pt-6">
         <button
           type="button"
-          onClick={onStart}
-          className="w-full rounded-2xl bg-leaf-500 px-6 py-4 text-[17px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
+          onClick={() => onStartLevel('beginner')}
+          className="w-full rounded-2xl bg-leaf-500 px-6 py-3 text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
         >
-          开始挑战
+          开始挑战 · 入门
         </button>
+
+        <button
+          type="button"
+          onClick={() => onStartLevel('advanced')}
+          disabled={!passedBeginner}
+          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border px-4 py-3 text-[15px] font-medium transition-colors ${
+            passedBeginner
+              ? 'border-leaf-200 bg-gradient-to-r from-leaf-50 to-leaf-100/80 text-leaf-700 active:from-leaf-100 active:to-leaf-100'
+              : 'cursor-not-allowed border-leaf-100 bg-leaf-50/50 text-ink-soft/60'
+          }`}
+        >
+          <span>进阶挑战</span>
+          {passedBeginner ? (
+            <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-leaf-700">
+              已解锁
+            </span>
+          ) : (
+            <span aria-hidden="true" className="shrink-0 text-[13px]">🔒</span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onStartLevel('master')}
+          disabled={!passedAdvanced}
+          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border px-4 py-3 text-[15px] font-medium transition-colors ${
+            passedAdvanced
+              ? 'border-leaf-200 bg-gradient-to-r from-leaf-50 to-leaf-100/80 text-leaf-700 active:from-leaf-100 active:to-leaf-100'
+              : 'cursor-not-allowed border-leaf-100 bg-leaf-50/50 text-ink-soft/60'
+          }`}
+        >
+          <span>大师挑战</span>
+          {passedAdvanced ? (
+            <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-leaf-700">
+              已解锁
+            </span>
+          ) : (
+            <span aria-hidden="true" className="shrink-0 text-[13px]">🔒</span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onOpenDex}
-          className="w-full rounded-2xl border border-leaf-200 bg-white px-6 py-4 text-[17px] font-medium text-leaf-700 transition-colors active:bg-leaf-50"
+          className="w-full rounded-2xl border border-leaf-100 bg-white/50 px-6 py-3 text-[14px] font-medium text-ink-soft transition-colors active:bg-leaf-50"
         >
           我的图鉴
         </button>
       </div>
 
-      <p className="mt-6 text-center text-[12px] text-ink-soft/70">
+      <p className="mt-4 shrink-0 text-center text-[12px] text-ink-soft/70">
         知啾 · 鸟类识别入门 Demo
       </p>
     </div>
   )
 }
 
-function QuizPage({ onBack, onFinish, onCorrect }) {
+function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
   const [qIndex, setQIndex] = useState(0)
   const [selected, setSelected] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [soundToastKey, setSoundToastKey] = useState(0)
   const scrollRef = useRef(null)
+  const correctRef = useRef(0)
 
-  const question = ALL_QUESTIONS[qIndex]
-  const answered = selected !== null
-  const isCorrect = selected === question.answerIndex
-  const isLast = qIndex === ALL_QUESTIONS.length - 1
+  const question = questions[qIndex]
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
@@ -219,6 +413,38 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
     return () => clearTimeout(timer)
   }, [soundToastKey])
 
+  // 防御：题目缺失时渲染回退界面，避免读取 undefined.question 导致整页白屏
+  if (!question) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-leaf-100 text-leaf-500">
+          <BirdIcon className="h-8 w-8" />
+        </span>
+        <p className="text-[15px] leading-[1.6] text-ink-soft">
+          该关卡题库准备中，敬请期待
+        </p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-2xl border border-leaf-200 bg-white px-6 py-3 text-[15px] font-medium text-leaf-700 transition-colors active:bg-leaf-50"
+        >
+          返回首页
+        </button>
+      </div>
+    )
+  }
+
+  const answered = selected !== null
+  const isCorrect = selected === question.answerIndex
+  const isLast = qIndex === questions.length - 1
+
+  // 选项布局：图片题固定田字格；文字题按最长选项字数决定田字格或单列
+  const isImageQuestion = Boolean(question.optionImages)
+  const longestOptionLength = Math.max(
+    ...question.options.map((option) => option.length),
+  )
+  const useSingleColumn = longestOptionLength > 8
+
   function handlePlaySound() {
     if (playing) return
     setPlaying(true)
@@ -227,7 +453,7 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
 
   function handleNext() {
     if (isLast) {
-      onFinish()
+      onFinish(correctRef.current, questions.length)
       return
     }
     setPlaying(false)
@@ -238,11 +464,11 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
   return (
     <div className="relative flex h-full flex-col">
       <ScreenHeader
-        title="答题挑战"
-        subtitle={`${qIndex + 1} / ${ALL_QUESTIONS.length}`}
+        title={level.title}
+        subtitle={`${qIndex + 1} / ${questions.length}`}
         onBack={onBack}
         progress={qIndex + 1}
-        total={ALL_QUESTIONS.length}
+        total={questions.length}
       />
 
       <div
@@ -257,7 +483,7 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
           {question.question}
         </h2>
 
-        {question.type === 'sound' && (
+        {(question.type === 'sound' || question.type === 'composite') && (
           <button
             type="button"
             onClick={handlePlaySound}
@@ -271,10 +497,18 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
           </button>
         )}
 
-        <div className="mt-6 flex flex-col gap-2.5">
-          {question.options.map((option, index) => {
+        <div
+          className={
+            isImageQuestion || !useSingleColumn
+              ? 'mt-6 grid grid-cols-2 gap-3'
+              : 'mt-6 flex flex-col gap-3'
+          }
+        >
+          {(question.optionImages || question.options).map((opt, index) => {
+            const isImage = isImageQuestion
             const isPicked = selected === index
             const isAnswer = index === question.answerIndex
+
             let stateClass =
               'border-leaf-200 bg-white text-ink active:border-leaf-300 active:bg-leaf-50'
             if (answered && isAnswer) {
@@ -287,20 +521,52 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
 
             return (
               <button
-                key={`${question.id}-${option}`}
+                key={`${question.id}-${index}`}
                 type="button"
                 onClick={() => {
                   if (answered) return
                   setSelected(index)
-                  if (index === question.answerIndex) onCorrect(question.birdId)
+                  if (index === question.answerIndex) {
+                    correctRef.current += 1
+                    onCorrect(question.birdId)
+                  }
                 }}
                 disabled={answered}
-                className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-[16px] transition-colors ${stateClass}`}
+                aria-label={question.options[index]}
+                className={`relative overflow-hidden rounded-2xl border text-left transition-colors ${
+                  isImage
+                    ? 'aspect-square p-1'
+                    : useSingleColumn
+                      ? 'flex items-start gap-3 px-4 py-3.5 text-[16px]'
+                      : 'flex items-center gap-3 px-4 py-3.5 text-[16px]'
+                } ${stateClass}`}
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-[13px] font-medium opacity-70">
-                  {String.fromCharCode(65 + index)}
-                </span>
-                <span className="flex-1 leading-[1.5]">{option}</span>
+                {isImage ? (
+                  <>
+                    <img
+                      src={assetUrl(opt)}
+                      alt={question.options[index]}
+                      className="h-full w-full rounded-xl object-cover"
+                      onError={handleImageError}
+                    />
+                    <span className="pointer-events-none absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-[11px] font-medium text-white">
+                      {String.fromCharCode(65 + index)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-[13px] font-medium opacity-70">
+                      {String.fromCharCode(65 + index)}
+                    </span>
+                    <span
+                      className={`min-w-0 flex-1 whitespace-normal break-words leading-[1.6] ${
+                        useSingleColumn ? 'text-left' : ''
+                      }`}
+                    >
+                      {opt}
+                    </span>
+                  </>
+                )}
               </button>
             )
           })}
@@ -342,7 +608,8 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
       {soundToastKey > 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
           <div className="animate-fade-in max-w-[340px] rounded-2xl bg-black/75 px-4 py-3 text-[13px] leading-[1.6] text-white">
-            🔊 [模拟声音]：短促连续的叽叽喳喳声（未来此处接入真实音频）
+            🔊 [模拟声音]：
+            {question.audio_text || '短促连续的叽叽喳喳声（未来此处接入真实音频）'}
           </div>
         </div>
       )}
@@ -350,10 +617,26 @@ function QuizPage({ onBack, onFinish, onCorrect }) {
   )
 }
 
-function DexPage({ onBack, unlocked }) {
+const DEX_TABS = [
+  { id: 'all', label: '全部' },
+  { id: 'city', label: '城市林地' },
+  { id: 'water', label: '水边湿地' },
+  { id: 'forest', label: '林地山野' },
+  { id: 'raptor', label: '猛禽夜行' },
+  { id: 'lit', label: '已点亮' },
+]
+
+function DexPage({ onBack, unlocked, onReset }) {
   const unlockedCount = unlocked.size
   const [activeBird, setActiveBird] = useState(null)
   const [toastKey, setToastKey] = useState(0)
+  const [tab, setTab] = useState('all')
+
+  const visibleBirds = ALL_BIRDS.filter((bird) => {
+    if (tab === 'all') return true
+    if (tab === 'lit') return unlocked.has(bird.id)
+    return bird.category === tab
+  })
 
   useEffect(() => {
     if (!toastKey) return
@@ -369,15 +652,44 @@ function DexPage({ onBack, unlocked }) {
         onBack={onBack}
         progress={unlockedCount}
         total={TOTAL_BIRDS}
+        action={
+          <button
+            type="button"
+            onClick={onReset}
+            className="shrink-0 self-start rounded-full border border-leaf-200 px-2.5 py-1 text-[11px] text-ink-soft transition-colors active:bg-leaf-50"
+          >
+            重置进度
+          </button>
+        }
       />
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-5">
+      <div className="hide-scrollbar shrink-0 overflow-x-auto px-4">
+        <div className="mx-auto flex w-max gap-2 pb-2 pt-3">
+          {DEX_TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              aria-pressed={tab === item.id}
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                tab === item.id
+                  ? 'border-leaf-500 bg-leaf-500 text-white'
+                  : 'border-leaf-200 bg-white text-ink-soft active:bg-leaf-50'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-3">
         <p className="text-[13px] leading-[1.6] text-ink-soft">
           答对题目即可点亮卡片，点击已点亮的鸟可以查看详情。
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          {birdsData.map((bird) => {
+          {visibleBirds.map((bird) => {
             const lit = unlocked.has(bird.id)
 
             return (
@@ -407,10 +719,9 @@ function DexPage({ onBack, unlocked }) {
                     <img
                       src={assetUrl(bird.cartoonImg)}
                       alt={bird.name}
+                      loading="lazy"
                       className="relative h-full w-full object-cover"
-                      onError={(event) => {
-                        event.currentTarget.style.visibility = 'hidden'
-                      }}
+                      onError={handleImageError}
                     />
                   )}
                 </div>
@@ -432,6 +743,12 @@ function DexPage({ onBack, unlocked }) {
             )
           })}
         </div>
+
+        {visibleBirds.length === 0 && (
+          <p className="mt-10 text-center text-[14px] text-ink-soft">
+            {tab === 'lit' ? '还没有点亮的鸟，先去挑战吧！' : '该分类暂无鸟类'}
+          </p>
+        )}
       </div>
 
       {toastKey > 0 && (
@@ -451,11 +768,9 @@ function DexPage({ onBack, unlocked }) {
 
 function BirdModal({ bird, onClose }) {
   const [mode, setMode] = useState('cartoon')
-  const [failed, setFailed] = useState({ cartoon: false, real: false })
 
   const label = mode === 'cartoon' ? '手绘图' : '实拍图'
   const src = assetUrl(mode === 'cartoon' ? bird.cartoonImg : bird.realImg)
-  const showImage = Boolean(src) && !failed[mode]
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center p-5">
@@ -473,26 +788,14 @@ function BirdModal({ bird, onClose }) {
         className="animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-3xl bg-white shadow-[0_24px_60px_-16px_rgba(0,0,0,0.5)]"
       >
         <div className="relative aspect-square w-full overflow-hidden bg-leaf-100">
-          {showImage ? (
-            <img
-              key={src}
-              src={src}
-              alt={`${bird.name} — ${label}`}
-              className="h-full w-full animate-fade-in object-cover"
-              onError={() =>
-                setFailed((prev) => ({ ...prev, [mode]: true }))
-              }
-            />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-8 text-center">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-leaf-200/70 text-leaf-500">
-                <BirdIcon className="h-8 w-8" />
-              </span>
-              <p className="text-[13px] leading-[1.6] text-ink-soft">
-                {label}暂未上传，稍后就会补上
-              </p>
-            </div>
-          )}
+          <img
+            key={src}
+            src={src}
+            alt={`${bird.name} — ${label}`}
+            loading="lazy"
+            className="h-full w-full animate-fade-in object-cover"
+            onError={handleImageError}
+          />
 
           <span className="absolute left-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white">
             当前：{label}
@@ -530,7 +833,54 @@ function BirdModal({ bird, onClose }) {
   )
 }
 
-function ResultPage({ unlockedCount, onOpenDex, onRestart, onHome }) {
+function ResultPage({
+  level,
+  levelBirds,
+  correctCount,
+  total,
+  unlocked,
+  onOpenDex,
+  onRetry,
+  onAdvance,
+  onHome,
+}) {
+  const levelId = level.id
+  const passed = correctCount >= PASS_THRESHOLD
+  const unlockedBirdsInLevel = levelBirds.filter((bird) =>
+    unlocked.has(bird.id),
+  )
+
+  let title
+  let subtitle
+  let primaryLabel
+  let primaryAction
+  if (levelId === 'beginner' && passed) {
+    title = '🎉 恭喜通过入门挑战！'
+    subtitle = `你答对了 ${correctCount} 题，已解锁进阶挑战。`
+    primaryLabel = '进入进阶挑战'
+    primaryAction = onAdvance
+  } else if (levelId === 'beginner') {
+    title = '还需要多加练习哦～'
+    subtitle = `你答对了 ${correctCount} 题，再试一次吧！`
+    primaryLabel = '重新挑战入门'
+    primaryAction = onRetry
+  } else if (levelId === 'advanced' && passed) {
+    title = '🎉 恭喜通过进阶挑战！'
+    subtitle = `你答对了 ${correctCount} 题，已解锁大师挑战。`
+    primaryLabel = '进入大师挑战'
+    primaryAction = onAdvance
+  } else if (levelId === 'advanced') {
+    title = '还需要多加练习哦～'
+    subtitle = `你答对了 ${correctCount} 题，再试一次吧！`
+    primaryLabel = '重新挑战进阶'
+    primaryAction = onRetry
+  } else {
+    title = '大师挑战完成！🦉'
+    subtitle = `你答对了 ${correctCount} 题，已经很厉害了！`
+    primaryLabel = '再玩一次大师'
+    primaryAction = onRetry
+  }
+
   return (
     <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-8 pt-10">
       <div className="relative flex flex-1 flex-col items-center justify-center text-center">
@@ -543,26 +893,31 @@ function ResultPage({ unlockedCount, onOpenDex, onRestart, onHome }) {
           className="pointer-events-none absolute -left-24 bottom-0 h-40 w-40 rounded-full bg-leaf-50"
         />
 
-        <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-leaf-100 text-[36px] leading-none">
-          🐦
+        <div
+          className={`relative flex h-20 w-20 items-center justify-center rounded-full text-[36px] leading-none ${
+            passed ? 'bg-leaf-100' : 'bg-[#fdf3f0]'
+          }`}
+        >
+          {passed ? '🎉' : levelId === 'master' ? '🦉' : '💪'}
         </div>
-        <h1 className="relative mt-6 text-[28px] font-semibold tracking-[0.02em] text-ink">
-          挑战完成！🎉
+        <h1 className="relative mt-6 text-[26px] font-semibold tracking-[0.02em] text-ink">
+          {title}
         </h1>
-        <p className="relative mt-2 text-[14px] leading-[1.6] text-ink-soft">
-          你认识了更多身边的鸟儿
+        <p className="relative mt-2 text-[15px] leading-[1.6] text-ink-soft">
+          {subtitle}
         </p>
 
         <div className="relative mt-7 w-full rounded-3xl border border-leaf-100 bg-leaf-50/70 px-6 py-6">
-          <p className="text-[14px] text-ink-soft">本次共点亮了</p>
+          <p className="text-[14px] text-ink-soft">本次共答对</p>
           <p className="mt-1.5 flex items-baseline justify-center gap-1.5">
             <span className="text-[44px] font-semibold leading-none text-leaf-600">
-              {unlockedCount}
+              {correctCount}
             </span>
-            <span className="text-[15px] text-ink-soft">只杭州鸟类</span>
+            <span className="text-[15px] text-ink-soft">/ {total} 题</span>
           </p>
           <p className="mt-3 text-[13px] text-ink-soft/80">
-            共 {TOTAL_BIRDS} 种 · 继续挑战可以点亮更多
+            本关已点亮 {unlockedBirdsInLevel.length} / {levelBirds.length} 种鸟 ·
+            图鉴累计 {unlocked.size} / {TOTAL_BIRDS}
           </p>
         </div>
       </div>
@@ -570,17 +925,17 @@ function ResultPage({ unlockedCount, onOpenDex, onRestart, onHome }) {
       <div className="mt-8 flex flex-col gap-3">
         <button
           type="button"
-          onClick={onOpenDex}
+          onClick={primaryAction}
           className="w-full rounded-2xl bg-leaf-500 px-6 py-4 text-[17px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
         >
-          查看我的图鉴
+          {primaryLabel}
         </button>
         <button
           type="button"
-          onClick={onRestart}
+          onClick={onOpenDex}
           className="w-full rounded-2xl border border-leaf-200 bg-white px-6 py-4 text-[17px] font-medium text-leaf-700 transition-colors active:bg-leaf-50"
         >
-          继续挑战
+          查看我的图鉴
         </button>
         <button
           type="button"
@@ -596,7 +951,47 @@ function ResultPage({ unlockedCount, onOpenDex, onRestart, onHome }) {
 
 export default function App() {
   const [page, setPage] = useState('home')
-  const [unlocked, setUnlocked] = useState(() => new Set())
+  const [initialProgress] = useState(loadProgress)
+  const [unlocked, setUnlocked] = useState(initialProgress.unlocked)
+  const [sessionQuestions, setSessionQuestions] = useState([])
+  const [sessionLevelId, setSessionLevelId] = useState(null)
+  const [lastSessionScore, setLastSessionScore] = useState({
+    correct: 0,
+    total: QUESTIONS_PER_LEVEL,
+  })
+  const [passedBeginner, setPassedBeginner] = useState(
+    initialProgress.passedBeginner,
+  )
+  const [passedAdvanced, setPassedAdvanced] = useState(
+    initialProgress.passedAdvanced,
+  )
+  const [levelNotice, setLevelNotice] = useState('')
+
+  const sessionLevel = sessionLevelId ? LEVELS_BY_ID[sessionLevelId] : null
+
+  // 进度变化即写回 localStorage；隐私模式等写入失败时静默降级为仅内存保存
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ unlocked: [...unlocked], passedBeginner, passedAdvanced }),
+      )
+    } catch {
+      // ignore
+    }
+  }, [unlocked, passedBeginner, passedAdvanced])
+
+  function resetProgress() {
+    if (!window.confirm('确定要清空图鉴收集进度吗？此操作不可恢复。')) return
+    setUnlocked(new Set())
+    setPassedBeginner(false)
+    setPassedAdvanced(false)
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // ignore
+    }
+  }
 
   function handleCorrect(birdId) {
     setUnlocked((prev) => {
@@ -607,31 +1002,81 @@ export default function App() {
     })
   }
 
+  useEffect(() => {
+    if (!levelNotice) return
+    const timer = setTimeout(() => setLevelNotice(''), 2400)
+    return () => clearTimeout(timer)
+  }, [levelNotice])
+
+  function startLevel(levelId) {
+    const questions = buildSessionQuestions(levelId, unlocked)
+    if (questions.length === 0) {
+      setLevelNotice('该关卡题库准备中，敬请期待')
+      return
+    }
+    setSessionQuestions(questions)
+    setSessionLevelId(levelId)
+    setPage('quiz')
+  }
+
+  function handleQuizFinish(correct, total) {
+    setLastSessionScore({ correct, total })
+    if (correct >= PASS_THRESHOLD) {
+      if (sessionLevelId === 'beginner') setPassedBeginner(true)
+      if (sessionLevelId === 'advanced') setPassedAdvanced(true)
+    }
+    setPage('result')
+  }
+
   return (
     <PhoneFrame>
       {page === 'home' && (
         <HomePage
-          onStart={() => setPage('quiz')}
+          onStartLevel={startLevel}
           onOpenDex={() => setPage('dex')}
+          passedBeginner={passedBeginner}
+          passedAdvanced={passedAdvanced}
         />
       )}
-      {page === 'quiz' && (
+      {page === 'quiz' && sessionLevel && (
         <QuizPage
+          key={`${sessionLevelId}-${sessionQuestions[0]?.id ?? 'empty'}`}
+          questions={sessionQuestions}
+          level={sessionLevel}
           onBack={() => setPage('home')}
-          onFinish={() => setPage('result')}
+          onFinish={handleQuizFinish}
           onCorrect={handleCorrect}
         />
       )}
-      {page === 'result' && (
+      {page === 'result' && sessionLevel && (
         <ResultPage
-          unlockedCount={unlocked.size}
+          level={sessionLevel}
+          levelBirds={quizBirdsByLevel[sessionLevel.id]}
+          correctCount={lastSessionScore.correct}
+          total={lastSessionScore.total}
+          unlocked={unlocked}
           onOpenDex={() => setPage('dex')}
-          onRestart={() => setPage('quiz')}
+          onRetry={() => startLevel(sessionLevel.id)}
+          onAdvance={() =>
+            startLevel(sessionLevel.id === 'beginner' ? 'advanced' : 'master')
+          }
           onHome={() => setPage('home')}
         />
       )}
       {page === 'dex' && (
-        <DexPage onBack={() => setPage('home')} unlocked={unlocked} />
+        <DexPage
+          onBack={() => setPage('home')}
+          unlocked={unlocked}
+          onReset={resetProgress}
+        />
+      )}
+
+      {levelNotice && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-8 z-50 flex justify-center px-6">
+          <div className="animate-fade-in rounded-full bg-black/70 px-4 py-2 text-[13px] text-white">
+            {levelNotice}
+          </div>
+        </div>
       )}
     </PhoneFrame>
   )
