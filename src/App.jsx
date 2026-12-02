@@ -61,66 +61,170 @@ function shuffle(arr) {
 }
 
 function toQuestion(question, bird) {
-  return { ...question, birdId: bird.id, birdName: bird.name }
+  return { ...question, birdId: bird.id, birdName: bird.name, bird }
+}
+
+// 从鸟的 features 中截取前 30 字，取第一个句号/逗号/分号前的内容
+function extractHint(features) {
+  if (!features) return ''
+  const trimmed = features.trim()
+  const cutAt = trimmed.search(/[。，,；;]/)
+  const firstClause = cutAt > 0 ? trimmed.slice(0, cutAt) : trimmed
+  return firstClause.length > 30 ? firstClause.slice(0, 30) : firstClause
+}
+
+// 自动生成「看图识鸟」题：根据关卡难度挑选干扰项
+//   - 入门难度：从全局鸟池里抽，跨分类帮助新手建立区分度
+//   - 进阶/大师难度：优先从与 correctBird 同 category 的鸟池抽
+//     （同分类不足 3 只时降级为全局池，避免出现 4 选 3 或 4 选 2）
+function generateImageQuestion(correctBird, levelId, poolBirds = ALL_BIRDS) {
+  const hasRealImg = (b) => b.realImg && !b.realImg.includes('placeholder')
+  // 所有候选必须有实拍图
+  const withImg = poolBirds.filter(hasRealImg)
+
+  const sameCategory = withImg.filter(
+    (b) => b.category === correctBird.category && b.name !== correctBird.name,
+  )
+
+  let candidatePool
+  if (levelId === 'beginner') {
+    // 入门允许跨分类
+    candidatePool = withImg.filter((b) => b.name !== correctBird.name)
+  } else if (sameCategory.length >= 3) {
+    // 进阶/大师：同分类池够 3 只就严格限定
+    candidatePool = sameCategory
+  } else {
+    // 同分类不足 3 只，降级回全局池，避免选项数不够
+    candidatePool = withImg.filter((b) => b.name !== correctBird.name)
+  }
+
+  const others = shuffle(candidatePool).slice(0, 3)
+  const options = [correctBird, ...others]
+  const idxs = shuffle([0, 1, 2, 3])
+  const shuffled = idxs.map((i) => options[i])
+  const answerIndex = shuffled.findIndex((b) => b.name === correctBird.name)
+  return {
+    id: `auto-image-${correctBird.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: 'image',
+    question: `下面哪一只是 ${correctBird.name}？`,
+    hint: extractHint(correctBird.features),
+    options: shuffled.map((b) => b.name),
+    optionImages: shuffled.map((b) => b.realImg),
+    answerIndex,
+    explanation: `正确答案是 ${correctBird.name}。请仔细观察它的形态特征。`,
+    birdId: correctBird.id,
+    birdName: correctBird.name,
+    bird: correctBird,
+  }
 }
 
 // 新老结合抽题：
-//   1. 只出有题目的鸟（questions.length > 0）；
+//   1. 只出有题目的鸟（questions.length > 0）或有实拍图的鸟（可自动生成图片题）；
 //   2. 按通关记录分为「未点亮（新鸟）」与「已点亮（复习）」；
-//   3. 未点亮鸟各抽 1 题，最多 NEW_BIRD_QUOTA 题；其余名额从已点亮题库补齐，
-//      已点亮题库不够时（例如新用户）回退用未点亮鸟的剩余题目；
-//   4. 尽量保留 MIN_IMAGE_QUESTIONS 道图片题；
-//   5. 最终整体打乱。
+//   3. 新用户（unlocked 为空）前 5 题强制为自动生成的入门图片题；
+//      非新用户抽中带实拍图的鸟时有 50% 概率替换为图片题；
+//   4. 其余名额继续走原有文字/题库抽题逻辑；
+//   5. 尽量保留 MIN_IMAGE_QUESTIONS 道图片题；
+//   6. 最终整体打乱（但新用户前 5 道图片题固定在前面）。
+const NEWBIRD_IMAGE_FRONTLOAD = 5
 function buildSessionQuestions(levelId, unlocked) {
   const levelBirds = getLevelBirds(levelId)
-  const birds = levelBirds.filter((bird) => bird.questions.length > 0)
-  if (birds.length === 0) return []
+  const isNewUser = unlocked.size === 0
+  const beginners = ALL_BIRDS.filter((b) => b.level === '入门')
 
-  const fresh = shuffle(birds.filter((bird) => !unlocked.has(bird.id)))
-  const reviewed = shuffle(birds.filter((bird) => unlocked.has(bird.id)))
+  // 自动生成图片题候选：有实拍图即可
+  const hasRealImg = (b) => b.realImg && !b.realImg.includes('placeholder')
+  const imageCandidates = levelBirds.filter(hasRealImg)
+
+  const questionsOnly = levelBirds.filter((bird) => bird.questions.length > 0)
+  if (questionsOnly.length === 0 && imageCandidates.length === 0) return []
+
+  const fresh = shuffle(questionsOnly.filter((bird) => !unlocked.has(bird.id)))
+  const reviewed = shuffle(questionsOnly.filter((bird) => unlocked.has(bird.id)))
 
   const picked = []
   const usedIds = new Set()
+  const usedBirdNames = new Set()
   const push = (question) => {
-    if (picked.length >= QUESTIONS_PER_LEVEL || usedIds.has(question.id)) return
+    if (picked.length >= QUESTIONS_PER_LEVEL) return
+    if (question.id && usedIds.has(question.id)) return
     picked.push(question)
     usedIds.add(question.id)
+    if (question.birdName) usedBirdNames.add(question.birdName)
   }
 
-  // 保底新鸟：每种未点亮的鸟随机抽 1 题
+  if (isNewUser) {
+    // 新手保护：前 5 题强制为自动生成的图片题，限定在入门鸟池
+    const pool = beginners.filter(hasRealImg)
+    const pickCount = Math.min(NEWBIRD_IMAGE_FRONTLOAD, pool.length)
+    for (const bird of shuffle(pool).slice(0, pickCount)) {
+      push(generateImageQuestion(bird, levelId))
+    }
+  }
+
+  // 保底新鸟：每种未点亮的鸟随机抽 1 题（非新手模式下的新鸟仍走文字题）
   for (const bird of fresh.slice(0, NEW_BIRD_QUOTA)) {
-    push(toQuestion(shuffle([...bird.questions])[0], bird))
+    if (picked.length >= QUESTIONS_PER_LEVEL) break
+    // 非新手模式：有实拍图则 50% 概率替换成自动图片题
+    if (!isNewUser && hasRealImg(bird) && Math.random() < 0.5) {
+      push(generateImageQuestion(bird, levelId))
+    } else {
+      push(toQuestion(shuffle([...bird.questions])[0], bird))
+    }
   }
 
-  // 复习：已点亮鸟的题目优先，其次用未点亮鸟的剩余题目兜底
+  // 复习：已点亮鸟优先，其次用未点亮鸟的剩余题目兜底
   const fillFrom = (list) => {
-    for (const question of shuffle(list)) {
+    for (const q of shuffle(list)) {
       if (picked.length >= QUESTIONS_PER_LEVEL) return
-      push(question)
+      // 非新手模式：有实拍图则 50% 概率替换成自动图片题
+      const bird = levelBirds.find((b) => b.id === q.birdId)
+      if (!isNewUser && bird && hasRealImg(bird) && Math.random() < 0.5) {
+        push(generateImageQuestion(bird, levelId))
+      } else {
+        push(q)
+      }
     }
   }
   fillFrom(reviewed.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
   fillFrom(fresh.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
 
+  // 仍有空位：用自动图片题兜底
+  while (picked.length < QUESTIONS_PER_LEVEL && imageCandidates.length >= 4) {
+    const remaining = imageCandidates.filter((b) => !usedBirdNames.has(b.name))
+    if (remaining.length === 0) break
+    const bird = shuffle(remaining)[0]
+    push(generateImageQuestion(bird, levelId))
+  }
+
   // 图片题保底：名额不足时，替换已选中的非图片题
   let imageCount = picked.filter((q) => q.optionImages).length
-  if (imageCount < MIN_IMAGE_QUESTIONS) {
+  if (imageCount < MIN_IMAGE_QUESTIONS && imageCandidates.length >= 4) {
     const spareImages = shuffle(
-      birds
-        .flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird)))
-        .filter((q) => q.optionImages && !usedIds.has(q.id)),
+      imageCandidates
+        .filter((b) => !usedBirdNames.has(b.name))
+        .map((b) => generateImageQuestion(b, levelId)),
     )
     for (const imageQuestion of spareImages) {
       if (imageCount >= MIN_IMAGE_QUESTIONS) break
       const target = [...picked].reverse().find((q) => !q.optionImages)
       if (!target) break
+      const idx = picked.indexOf(target)
+      picked[idx] = imageQuestion
       usedIds.delete(target.id)
-      picked[picked.indexOf(target)] = imageQuestion
       usedIds.add(imageQuestion.id)
+      usedBirdNames.delete(target.birdName)
+      usedBirdNames.add(imageQuestion.birdName)
       imageCount += 1
     }
   }
 
+  // 新手前 5 题固定顺序，其余打乱
+  if (isNewUser) {
+    const front = picked.slice(0, NEWBIRD_IMAGE_FRONTLOAD)
+    const rest = picked.slice(NEWBIRD_IMAGE_FRONTLOAD)
+    return [...front, ...shuffle(rest)]
+  }
   return shuffle(picked)
 }
 
@@ -135,13 +239,40 @@ const QUESTION_TYPE_LABELS = {
 
 // public 下的图片需带上 Vite base（部署到 GitHub Pages 时为 /zhijiu/）
 const assetUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
-const PLACEHOLDER_IMAGE = '/images/placeholder.png'
+const BIRDS_BY_NAME = new Map(ALL_BIRDS.map((bird) => [bird.name, bird]))
 
-const handleImageError = (event) => {
-  const img = event.currentTarget
-  if (img.dataset.fallback === 'true') return
-  img.dataset.fallback = 'true'
-  img.src = assetUrl(PLACEHOLDER_IMAGE)
+// 图片回退：手绘图 → 实拍图 → 浅灰占位卡片（带鸟名）
+function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
+  const ordered =
+    prefer === 'real'
+      ? [bird?.realImg, bird?.cartoonImg]
+      : [bird?.cartoonImg, bird?.realImg]
+  const candidates = ordered.filter(Boolean)
+  const chainKey = `${bird?.name ?? ''}|${prefer}`
+  const [failure, setFailure] = useState({ key: chainKey, count: 0 })
+  const failedCount = failure.key === chainKey ? failure.count : 0
+  const src = candidates[failedCount]
+
+  if (!src) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center gap-1.5 bg-[#f0f1ef] px-2 text-center text-ink-soft/70 ${className}`}
+      >
+        <BirdIcon className="h-7 w-7 opacity-40" />
+        <span className="text-[12px] leading-[1.4]">{bird?.name ?? '未知鸟类'}</span>
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={assetUrl(src)}
+      alt={alt ?? bird?.name ?? ''}
+      loading="lazy"
+      className={className}
+      onError={() => setFailure({ key: chainKey, count: failedCount + 1 })}
+    />
+  )
 }
 
 function BirdIcon({ className = '' }) {
@@ -304,12 +435,11 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
               {HOME_SHOWCASE_BIRDS.map((bird) => (
                 <li key={bird.id} className="shrink-0">
                   <div className="flex h-52 w-40 flex-col overflow-hidden rounded-3xl border border-leaf-100 bg-white shadow-[0_14px_30px_-20px_rgba(31,61,42,0.65)]">
-                    <img
-                      src={assetUrl(bird.realImg)}
+                    <BirdImage
+                      bird={bird}
+                      prefer="real"
                       alt={bird.name}
-                      loading="lazy"
                       className="aspect-square w-full object-cover"
-                      onError={handleImageError}
                     />
                     <p className="flex flex-1 items-center justify-center px-2 text-[14px] font-medium text-ink">
                       {bird.name}
@@ -483,6 +613,13 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
           {question.question}
         </h2>
 
+        {question.hint && !answered && (
+          <p className="mt-2.5 flex items-start gap-1.5 text-[13px] leading-[1.6] text-ink-soft">
+            <span aria-hidden="true" className="mt-[2px] shrink-0 text-[13px]">🔍</span>
+            <span className="text-leaf-700/80">{question.hint}</span>
+          </p>
+        )}
+
         {(question.type === 'sound' || question.type === 'composite') && (
           <button
             type="button"
@@ -508,6 +645,13 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
             const isImage = isImageQuestion
             const isPicked = selected === index
             const isAnswer = index === question.answerIndex
+            // 图片题强制使用实拍图；找不到同名鸟时退回题目自带图片路径
+            const optionBird = isImage
+              ? (BIRDS_BY_NAME.get(question.options[index]) ?? {
+                  name: question.options[index],
+                  realImg: opt,
+                })
+              : null
 
             let stateClass =
               'border-leaf-200 bg-white text-ink active:border-leaf-300 active:bg-leaf-50'
@@ -543,11 +687,11 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
               >
                 {isImage ? (
                   <>
-                    <img
-                      src={assetUrl(opt)}
+                    <BirdImage
+                      bird={optionBird}
+                      prefer="real"
                       alt={question.options[index]}
                       className="h-full w-full rounded-xl object-cover"
-                      onError={handleImageError}
                     />
                     <span className="pointer-events-none absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-[11px] font-medium text-white">
                       {String.fromCharCode(65 + index)}
@@ -588,6 +732,26 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
               <p className="mt-2 text-[14px] leading-[1.7] text-ink-soft">
                 {question.explanation}
               </p>
+              {isImageQuestion && question.bird && (
+                <div className="mt-3 flex gap-3 rounded-xl bg-white p-3">
+                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-leaf-100">
+                    <BirdImage
+                      bird={question.bird}
+                      prefer="cartoon"
+                      alt={`${question.bird.name} 手绘图`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-medium text-ink">
+                      {question.bird.name}
+                    </p>
+                    <p className="mt-1 text-[12px] leading-[1.6] text-ink-soft">
+                      {question.bird.features ?? '暂无特征描述'}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -716,12 +880,11 @@ function DexPage({ onBack, unlocked, onReset }) {
                 >
                   <BirdIcon className="absolute h-8 w-8" />
                   {lit && (
-                    <img
-                      src={assetUrl(bird.cartoonImg)}
+                    <BirdImage
+                      bird={bird}
+                      prefer="cartoon"
                       alt={bird.name}
-                      loading="lazy"
                       className="relative h-full w-full object-cover"
-                      onError={handleImageError}
                     />
                   )}
                 </div>
@@ -770,7 +933,6 @@ function BirdModal({ bird, onClose }) {
   const [mode, setMode] = useState('cartoon')
 
   const label = mode === 'cartoon' ? '手绘图' : '实拍图'
-  const src = assetUrl(mode === 'cartoon' ? bird.cartoonImg : bird.realImg)
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center p-5">
@@ -788,13 +950,12 @@ function BirdModal({ bird, onClose }) {
         className="animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-3xl bg-white shadow-[0_24px_60px_-16px_rgba(0,0,0,0.5)]"
       >
         <div className="relative aspect-square w-full overflow-hidden bg-leaf-100">
-          <img
-            key={src}
-            src={src}
+          <BirdImage
+            key={`${bird.id}-${mode}`}
+            bird={bird}
+            prefer={mode}
             alt={`${bird.name} — ${label}`}
-            loading="lazy"
             className="h-full w-full animate-fade-in object-cover"
-            onError={handleImageError}
           />
 
           <span className="absolute left-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white">

@@ -591,10 +591,17 @@ const EXTRA_QUESTIONS = {
   ],
 }
 
+// 实拍图统一按中文名存放：/images/中文名.png
+const realImageOf = (name) => `/images/${name}.png`
+// 手绘图统一按中文名存放：/images/中文名_cartoon.png
+const cartoonImageOf = (name) => `/images/${name}_cartoon.png`
+
 export const levelsData = baseLevels.map((level) => ({
   ...level,
   birds: level.birds.map((bird) => ({
     ...bird,
+    realImg: realImageOf(bird.name),
+    cartoonImg: cartoonImageOf(bird.name),
     questions: [...bird.questions, ...(EXTRA_QUESTIONS[bird.id] ?? [])],
   })),
 }))
@@ -2484,7 +2491,7 @@ const FEATURE_NOTES = {
 }
 
 // 由名单生成完整鸟种对象：id 从 bird-011 起递增（前 10 号为原有关卡鸟），
-// 图片按中文名动态拼接；未上传的图片由前端 onError 回退到占位图。
+// 图片按中文名动态拼接；未上传的图片由前端逐级回退到占位卡片。
 export const additionalBirds = ADDITIONAL_BIRD_LIST.map(
   ([name, category, level], i) => ({
     id: `bird-${String(i + 11).padStart(3, '0')}`,
@@ -2492,7 +2499,7 @@ export const additionalBirds = ADDITIONAL_BIRD_LIST.map(
     category,
     level,
     cartoonImg: `/images/${name}_cartoon.png`,
-    realImg: `/images/${name}.png`,
+    realImg: realImageOf(name),
     features: FEATURE_NOTES[name] ?? `${name}的识别要点与习性介绍即将补充，敬请期待。`,
     questions: QUESTION_BANK[name] ?? [],
   }),
