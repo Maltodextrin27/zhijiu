@@ -272,8 +272,11 @@ function assetUrl(path) {
 const BIRDS_BY_NAME = new Map(ALL_BIRDS.map((bird) => [bird.name, bird]))
 
 // 图片回退链：优先 prefer → 备用 → 失败占位卡
-// 加载态用骨架屏占位，加载完成淡入；10 秒未完成或全部失败则显示提示文案
+// 加载态用骨架屏占位，加载完成淡入；单张图失败自动重试 2 次（延迟 1s，带随机参数绕过缓存），
+// 重试耗尽才切换到下一候选；所有候选都失败或 10 秒未完成则显示提示文案
 const IMAGE_TIMEOUT_MS = 10000
+const MAX_RETRY = 2
+const RETRY_DELAY_MS = 1000
 
 function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
   const ordered =
@@ -282,22 +285,36 @@ function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
       : [bird?.cartoonImg, bird?.realImg]
   const candidates = ordered.filter(Boolean)
   const chainKey = `${bird?.name ?? ''}|${prefer}`
-  const [failure, setFailure] = useState({ key: chainKey, count: 0 })
-  const failedCount = failure.key === chainKey ? failure.count : 0
+  // candidate：当前在回退链中的下标；retry：当前候选已重试次数；ts：重试时的时间戳（用于绕过缓存）
+  const [progress, setProgress] = useState({
+    key: chainKey,
+    candidate: 0,
+    retry: 0,
+    ts: 0,
+  })
+  const cur = progress.key === chainKey ? progress : { candidate: 0, retry: 0, ts: 0 }
+  const failedCount = cur.candidate
+  const retryCount = cur.retry
+  const retryTs = cur.ts
   const src = candidates[failedCount]
   // 是否已经把所有候选路径都试过一遍（网络失败 / 404）
   const exhausted = !src || failedCount >= candidates.length
-  const srcKey = `${chainKey}|${failedCount}`
+  const srcKey = `${chainKey}|${failedCount}|${retryCount}`
 
   const wrapRef = useRef(null)
+  const retryTimerRef = useRef(null)
   const [loaded, setLoaded] = useState(false)
   const [timedOut, setTimedOut] = useState(false)
   const [visible, setVisible] = useState(false)
 
-  // 换图 / 换候选路径时重置加载状态
+  // 换图 / 换候选路径 / 重试时重置加载状态，并清掉未触发的重试
   useEffect(() => {
     setLoaded(false)
     setTimedOut(false)
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
   }, [srcKey])
 
   // 进入视口后才开始计时，避免懒加载的下方图片被误判为超时
@@ -324,6 +341,37 @@ function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
     return () => clearTimeout(timer)
   }, [loaded, exhausted, visible, srcKey])
 
+  // 组件卸载时清掉重试定时器
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+    }
+  }, [])
+
+  const handleError = () => {
+    if (retryCount < MAX_RETRY) {
+      // 延迟 1s 后重试：更新 retry 计数与时间戳 → src 带上随机参数 → 浏览器重新请求并绕过缓存
+      retryTimerRef.current = setTimeout(() => {
+        setProgress((p) =>
+          p.key === chainKey ? { ...p, retry: p.retry + 1, ts: Date.now() } : p,
+        )
+      }, RETRY_DELAY_MS)
+      return
+    }
+    // 重试次数用尽，切换到下一个候选，重试计数归零
+    setProgress((p) =>
+      p.key === chainKey ? { ...p, candidate: p.candidate + 1, retry: 0 } : p,
+    )
+  }
+
+  const handleLoad = () => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
+    setLoaded(true)
+  }
+
   const failureCard = (
     <div
       className={`flex flex-col items-center justify-center gap-1 bg-gray-100 px-2 text-center text-gray-400 ${className}`}
@@ -338,21 +386,29 @@ function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
   // 没有任何路径可用，或所有候选都失败
   if (exhausted) return failureCard
 
+  // 重试时附加 query 参数，强制浏览器重新请求并绕过缓存
+  const baseSrc = assetUrl(src)
+  const imgSrc =
+    retryCount > 0
+      ? `${baseSrc}?retry=${retryCount}&t=${retryTs}`
+      : baseSrc
+
   return (
     <div ref={wrapRef} className={`relative overflow-hidden ${className}`}>
       {/* 骨架屏：图片未加载完成前占据空间，防止页面塌陷 */}
       {!loaded && <div className="absolute inset-0 animate-pulse bg-gray-200" />}
 
       <img
-        src={assetUrl(src)}
+        key={srcKey}
+        src={imgSrc}
         alt={alt ?? bird?.name ?? ''}
         loading="lazy"
         decoding="async"
         className={`h-full w-full object-cover transition-opacity duration-500 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailure({ key: chainKey, count: failedCount + 1 })}
+        onLoad={handleLoad}
+        onError={handleError}
       />
 
       {/* 超时兜底：图片仍未加载完成时给出可读提示 */}
