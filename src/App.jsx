@@ -271,7 +271,10 @@ function assetUrl(path) {
 }
 const BIRDS_BY_NAME = new Map(ALL_BIRDS.map((bird) => [bird.name, bird]))
 
-// 图片回退链：优先 prefer → 备用 → 浅灰静默占位卡
+// 图片回退链：优先 prefer → 备用 → 失败占位卡
+// 加载态用骨架屏占位，加载完成淡入；10 秒未完成或全部失败则显示提示文案
+const IMAGE_TIMEOUT_MS = 10000
+
 function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
   const ordered =
     prefer === 'real'
@@ -283,30 +286,85 @@ function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
   const failedCount = failure.key === chainKey ? failure.count : 0
   const src = candidates[failedCount]
   // 是否已经把所有候选路径都试过一遍（网络失败 / 404）
-  const exhausted = failedCount >= candidates.length
+  const exhausted = !src || failedCount >= candidates.length
+  const srcKey = `${chainKey}|${failedCount}`
 
-  // 没有任何路径可用，或所有候选都失败 → 显示低调灰色占位卡
-  if (!src || exhausted) {
-    return (
-      <div
-        className={`flex flex-col items-center justify-center gap-1 bg-gray-100 text-gray-400 ${className}`}
-      >
-        <span aria-hidden="true" className="text-[22px] leading-none opacity-70">
-          ❓
-        </span>
-        <span className="text-[11px] leading-[1.4]">暂无图片</span>
-      </div>
-    )
-  }
+  const wrapRef = useRef(null)
+  const [loaded, setLoaded] = useState(false)
+  const [timedOut, setTimedOut] = useState(false)
+  const [visible, setVisible] = useState(false)
+
+  // 换图 / 换候选路径时重置加载状态
+  useEffect(() => {
+    setLoaded(false)
+    setTimedOut(false)
+  }, [srcKey])
+
+  // 进入视口后才开始计时，避免懒加载的下方图片被误判为超时
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return undefined
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return undefined
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true)
+        observer.disconnect()
+      }
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (loaded || exhausted || !visible) return undefined
+    const timer = setTimeout(() => setTimedOut(true), IMAGE_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [loaded, exhausted, visible, srcKey])
+
+  const failureCard = (
+    <div
+      className={`flex flex-col items-center justify-center gap-1 bg-gray-100 px-2 text-center text-gray-400 ${className}`}
+    >
+      <span aria-hidden="true" className="text-[20px] leading-none opacity-60">
+        ⚠️
+      </span>
+      <span className="text-[11px] leading-[1.4]">网络较慢，图片加载失败</span>
+    </div>
+  )
+
+  // 没有任何路径可用，或所有候选都失败
+  if (exhausted) return failureCard
 
   return (
-    <img
-      src={assetUrl(src)}
-      alt={alt ?? bird?.name ?? ''}
-      loading="lazy"
-      className={className}
-      onError={() => setFailure({ key: chainKey, count: failedCount + 1 })}
-    />
+    <div ref={wrapRef} className={`relative overflow-hidden ${className}`}>
+      {/* 骨架屏：图片未加载完成前占据空间，防止页面塌陷 */}
+      {!loaded && <div className="absolute inset-0 animate-pulse bg-gray-200" />}
+
+      <img
+        src={assetUrl(src)}
+        alt={alt ?? bird?.name ?? ''}
+        loading="lazy"
+        decoding="async"
+        className={`h-full w-full object-cover transition-opacity duration-500 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailure({ key: chainKey, count: failedCount + 1 })}
+      />
+
+      {/* 超时兜底：图片仍未加载完成时给出可读提示 */}
+      {timedOut && !loaded && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gray-100/95 px-2 text-center text-gray-400">
+          <span aria-hidden="true" className="text-[20px] leading-none opacity-60">
+            ⚠️
+          </span>
+          <span className="text-[11px] leading-[1.4]">网络较慢，图片加载失败</span>
+        </div>
+      )}
+    </div>
   )
 }
 
