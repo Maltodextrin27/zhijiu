@@ -32,21 +32,6 @@ const baseLevels = [
             explanation:
               '麻雀的群居叫声是典型的"叽叽喳喳"，短促、连续、嘈杂，和珠颈斑鸠低沉的"咕咕"、乌鸫婉转多变的鸣唱、白鹡鸰清脆的"jilin-jilin"形成明显区分。',
           },
-          {
-            id: 'sparrow-q2',
-            type: 'image',
-            question: '下面哪一只是麻雀？（提示：脸颊白色但有一块黑斑）',
-            options: ['麻雀', '珠颈斑鸠', '乌鸫', '白头鹎'],
-            optionImages: [
-              '/images/sparrow_cartoon.png',
-              '/images/dove_cartoon.png',
-              '/images/blackbird_cartoon.png',
-              '/images/bulbul_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '麻雀脸颊上那块醒目的黑斑是它最稳的识别点。其他三种鸟的脸颊都没有这种"白脸蛋+黑斑"的组合。',
-          },
         ],
       },
       {
@@ -68,21 +53,6 @@ const baseLevels = [
             answerIndex: 1,
             explanation:
               '珠颈斑鸠的鸣声常被描述为"反复的‘咕咕咕’，连续而低沉"，鸣叫时还会做点头状，这是它最稳定的声音标签之一。',
-          },
-          {
-            id: 'dove-q2',
-            type: 'image',
-            question: '哪一张是珠颈斑鸠？（提示：颈部有一圈带白点的黑色"珍珠项链"）',
-            options: ['珠颈斑鸠', '麻雀', '乌鸫', '白头鹎'],
-            optionImages: [
-              '/images/dove_cartoon.png',
-              '/images/sparrow_cartoon.png',
-              '/images/blackbird_cartoon.png',
-              '/images/bulbul_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '珠颈斑鸠的"珠颈"就是这片带白点的黑色颈带，在四种鸟里独一无二。',
           },
         ],
       },
@@ -106,21 +76,6 @@ const baseLevels = [
             explanation:
               '乌鸫的鸣唱以"嘹亮且韵律多变"著称，能模仿多种声音，这正是"百舌鸟"之名的来源；喜鹊是粗哑的嘎嘎声，夜鹭是低沉的喉音，珠颈斑鸠是单调的咕咕声。',
           },
-          {
-            id: 'blackbird-q2',
-            type: 'image',
-            question: '下图里哪一只是乌鸫？（提示：通体黑色，但嘴是鲜明的黄色）',
-            options: ['乌鸫', '珠颈斑鸠', '麻雀', '白头鹎'],
-            optionImages: [
-              '/images/blackbird_cartoon.png',
-              '/images/dove_cartoon.png',
-              '/images/sparrow_cartoon.png',
-              '/images/bulbul_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '乌鸫全身乌黑，最醒目的特征就是那只亮黄色的嘴——和乌鸦的粗黑嘴形成直接反差。',
-          },
         ],
       },
       {
@@ -142,21 +97,6 @@ const baseLevels = [
             answerIndex: 1,
             explanation:
               '白头鹎喜欢选择制高点鸣唱，鸣声洪亮清脆、复杂多变，和麻雀的嘈杂短促、珠颈斑鸠的低沉咕咕、喜鹊的粗哑嘎嘎都不同。',
-          },
-          {
-            id: 'bulbul-q2',
-            type: 'image',
-            question: '下面哪一张是白头鹎？（提示：看头顶那撮醒目的白毛）',
-            options: ['麻雀', '白头鹎', '珠颈斑鸠', '乌鸫'],
-            optionImages: [
-              '/images/sparrow_cartoon.png',
-              '/images/bulbul_cartoon.png',
-              '/images/dove_cartoon.png',
-              '/images/blackbird_cartoon.png',
-            ],
-            answerIndex: 1,
-            explanation:
-              '白头鹎的"白头"是它名字的来源，头顶后部那块明显的白色羽毛在这四张图里独一无二。其他三种鸟的头部都没有这块清晰的白斑。',
           },
         ],
       },
@@ -190,21 +130,6 @@ const baseLevels = [
             explanation:
               '鹊鸲体型比喜鹊小得多，尾巴常上翘是它的招牌动作；喜鹊体型大、尾巴长而平展，白鹡鸰的尾巴是上下摆动而不是上翘，乌鸫则通体黑色。',
           },
-          {
-            id: 'magpierobin-q3',
-            type: 'image',
-            question: '下面哪一只鸟常被称为"四喜鸟"？（提示：体型小巧，尾巴上翘）',
-            options: ['喜鹊', '鹊鸲', '乌鸫', '珠颈斑鸠'],
-            optionImages: [
-              '/images/magpie_cartoon.png',
-              '/images/magpierobin_cartoon.png',
-              '/images/blackbird_cartoon.png',
-              '/images/dove_cartoon.png',
-            ],
-            answerIndex: 1,
-            explanation:
-              '"四喜鸟"是鹊鸲的俗名，因鸣声清脆婉转、寓意吉祥而得名。图中它比喜鹊小一圈、尾巴微微上翘；乌鸫通体黑色，珠颈斑鸠则是鸽子般的灰褐色。',
-          },
         ],
       },
     ],
@@ -233,21 +158,6 @@ const baseLevels = [
             explanation:
               '白鹡鸰的"jilin-jilin"叫声和波浪式飞行是绑定在一起的行为特征，这两个线索叠加时指向性非常强。',
           },
-          {
-            id: 'wagtail-q2',
-            type: 'image',
-            question: '下面哪一只是白鹡鸰？（提示：黑白灰配色干净，尾巴常上下摆动）',
-            options: ['白鹡鸰', '喜鹊', '麻雀', '白头鹎'],
-            optionImages: [
-              '/images/wagtail_cartoon.png',
-              '/images/magpie_cartoon.png',
-              '/images/sparrow_cartoon.png',
-              '/images/bulbul_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '白鹡鸰的黑白灰配色干净利落，和喜鹊（大块黑白）、麻雀（栗褐带黑斑）、白头鹎（灰绿）都能一眼区分。',
-          },
         ],
       },
       {
@@ -269,21 +179,6 @@ const baseLevels = [
             answerIndex: 1,
             explanation:
               '喜鹊的叫声被反复描述为"响亮粗哑的嘎嘎声"，和乌鸫的婉转多变、白头鹎的清脆洪亮、珠颈斑鸠的低沉咕咕形成明确反差。',
-          },
-          {
-            id: 'magpie-q2',
-            type: 'image',
-            question: '哪一张是喜鹊？（提示：大块黑白分明，腹部白色，尾较长）',
-            options: ['喜鹊', '白鹡鸰', '麻雀', '乌鸫'],
-            optionImages: [
-              '/images/magpie_cartoon.png',
-              '/images/wagtail_cartoon.png',
-              '/images/sparrow_cartoon.png',
-              '/images/blackbird_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '喜鹊的大块黑白分区非常醒目，乌鸫全黑、麻雀偏栗褐、白鹡鸰是细碎的黑白灰——只有喜鹊是"黑色头胸 + 白色肚子"这种大块配色。',
           },
         ],
       },
@@ -307,21 +202,6 @@ const baseLevels = [
             explanation:
               '夜鹭飞行时发出的深沉喉音"wok"或"呱呱"是它声音上的典型特征，而且它多在晨昏活动，和"黄昏飞起"的场景吻合。',
           },
-          {
-            id: 'heron-q2',
-            type: 'image',
-            question: '哪一张是夜鹭？（提示：粗胖短颈，头顶深蓝偏黑）',
-            options: ['夜鹭', '白鹭', '乌鸫', '珠颈斑鸠'],
-            optionImages: [
-              '/images/heron_cartoon.png',
-              '/images/egret_cartoon.png',
-              '/images/blackbird_cartoon.png',
-              '/images/dove_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '夜鹭粗胖短颈的体态和深蓝偏黑的头背，与白鹭（通体白色、细长）、乌鸫（纯黑小鸟）、珠颈斑鸠（鸽子样有珍珠颈）都明显不同。',
-          },
         ],
       },
       {
@@ -343,21 +223,6 @@ const baseLevels = [
             answerIndex: 1,
             explanation:
               '白鹭通常不常发声，但在受惊起飞时会发出低沉嘶哑的叫声，这和喜鹊的响亮粗哑"嘎嘎"在音色和场景上都有区别。',
-          },
-          {
-            id: 'egret-q2',
-            type: 'image',
-            question: '哪一张是白鹭？（提示：通体白色，颈和腿都很修长）',
-            options: ['白鹭', '夜鹭', '白鹡鸰', '喜鹊'],
-            optionImages: [
-              '/images/egret_cartoon.png',
-              '/images/heron_cartoon.png',
-              '/images/wagtail_cartoon.png',
-              '/images/magpie_cartoon.png',
-            ],
-            answerIndex: 0,
-            explanation:
-              '白鹭通体白色、体态修长，和夜鹭（粗胖短颈、深蓝偏黑）形成最强反差；白鹡鸰和喜鹊虽然有白色但体型小得多、配色也不是全白。',
           },
         ],
       },
@@ -390,21 +255,6 @@ const baseLevels = [
             answerIndex: 1,
             explanation:
               '普通翠鸟飞行时常发出尖细短促的鸣声，贴水疾飞是它标志性的行为；白鹭和夜鹭是低沉嘶哑的喉音，喜鹊则是粗哑的嘎嘎声。',
-          },
-          {
-            id: 'kingfisher-q3',
-            type: 'image',
-            question: '下面哪一只是普通翠鸟？（提示：背蓝腹橙，嘴长而尖）',
-            options: ['麻雀', '普通翠鸟', '鹊鸲', '白头鹎'],
-            optionImages: [
-              '/images/sparrow_cartoon.png',
-              '/images/kingfisher_cartoon.png',
-              '/images/magpierobin_cartoon.png',
-              '/images/bulbul_cartoon.png',
-            ],
-            answerIndex: 1,
-            explanation:
-              '普通翠鸟"背蓝腹橙"的配色在长尖嘴的小鸟里非常醒目：背部是闪亮的蓝色羽毛，腹部橙色。麻雀是栗褐色、鹊鸲黑白相间、白头鹎灰绿带白头，都没有这种蓝橙组合。',
           },
         ],
       },
@@ -2488,6 +2338,26 @@ const FEATURE_NOTES = {
   棕脸鹟莺: '林间的彩色精灵。脸部是鲜艳的棕红色，头顶有黑色和绿色的相间条纹，腹部是黄色的。',
   红头穗鹛:
     '头顶有一块非常鲜明的红棕色。喜欢结群在灌木丛底部活动，像一群跳动的小老鼠，发出“唧唧”的群体交流声。',
+  红隼:
+    '城市高架或高楼上空常见的红褐色猛禽。翅膀尖锐，擅长在空中像直升机一样“悬停”寻找猎物，主要吃蜥蜴老鼠等小动物。',
+  黑翅鸢:
+    '身体浅灰白，翅膀深灰，有红宝石般的眼睛。也擅长悬停，但常出现在农田草地上空，飞行极其轻盈像风筝。',
+  凤头鹰:
+    '短圆的翅膀和长且带横纹的尾巴，后脑勺有小冠羽。能在树林间极速穿梭，是城市山林和公园里相对常见的猛禽。',
+  斑头鸺鹠:
+    '少数会在白天活动的猫头鹰。体型像鸽子，没有竖起的耳羽，头部圆润，浑身布满横斑，常被灰喜鹊等小鸟群起围攻。',
+  四声杜鹃:
+    '常藏于茂密的树冠中，只闻其声难见其影。叫声极其响亮，四声一度，听起来像在喊“光棍好苦”或“种豆苞谷”。',
+  大杜鹃:
+    '即常说的“布谷鸟”，叫声为两声一度的“布谷”。有“巢寄生”习性，自己不筑巢，会把蛋下在其他鸟类的巢里让别人代劳。',
+  普通鵟:
+    '大型猛禽，杭州冬季常见。滑翔时翅膀呈浅“V”字型，最明显的特征是翅膀下方腕部各有一个深色的斑块。',
+  普通夜鹰:
+    '白天像一段干枯的树枝一样贴在树干上，伪装极强。夜晚会发出极其连续、快速、像机枪扫射一样的“biubiubiubiubiubiu”声。',
+  领角鸮:
+    '夜间活动的猫头鹰，有竖起的耳羽。常在夜晚发出低沉、缓慢、间隔几秒的“呜”声，其实就生活在城市小区的大树上。',
+  短耳鸮:
+    '冬季冬候鸟，喜欢开阔草地。耳羽极短，像没长耳朵羽，有着锐利的黄眼睛，常在白天或黄昏的低空缓慢飞行巡视。',
 }
 
 // 由名单生成完整鸟种对象：id 从 bird-011 起递增（前 10 号为原有关卡鸟），

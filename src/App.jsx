@@ -64,13 +64,30 @@ function toQuestion(question, bird) {
   return { ...question, birdId: bird.id, birdName: bird.name, bird }
 }
 
-// 从鸟的 features 中截取前 30 字，取第一个句号/逗号/分号前的内容
+// category 中文名（与图鉴页 CAT_LABELS 一致）
+const CATEGORY_LABEL = {
+  city: '城市林地',
+  water: '水边湿地',
+  forest: '林地山野',
+  raptor: '猛禽夜行',
+}
+
+// 渐进式提示：第一层=分类提示，第二层=核心特征
+// 保留 extractHint 供旧 hint 字段复用（向后兼容）
 function extractHint(features) {
   if (!features) return ''
   const trimmed = features.trim()
   const cutAt = trimmed.search(/[。，,；;]/)
   const firstClause = cutAt > 0 ? trimmed.slice(0, cutAt) : trimmed
   return firstClause.length > 30 ? firstClause.slice(0, 30) : firstClause
+}
+
+function buildHints(correctBird) {
+  const cat = CATEGORY_LABEL[correctBird.category] ?? ''
+  const first = cat ? `提示 1：这是一种生活在【${cat}】的鸟类。` : null
+  const feat = extractHint(correctBird.features)
+  const second = feat ? `提示 2：仔细观察它的特征——${feat}。` : null
+  return [first, second].filter(Boolean)
 }
 
 // 自动生成「看图识鸟」题：根据关卡难度挑选干扰项
@@ -103,15 +120,17 @@ function generateImageQuestion(correctBird, levelId, poolBirds = ALL_BIRDS) {
   const idxs = shuffle([0, 1, 2, 3])
   const shuffled = idxs.map((i) => options[i])
   const answerIndex = shuffled.findIndex((b) => b.name === correctBird.name)
+  const letter = 'ABCD'[answerIndex] ?? ''
   return {
     id: `auto-image-${correctBird.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type: 'image',
     question: `下面哪一只是 ${correctBird.name}？`,
-    hint: extractHint(correctBird.features),
+    hints: buildHints(correctBird),
+    hint: extractHint(correctBird.features), // 向后兼容
     options: shuffled.map((b) => b.name),
     optionImages: shuffled.map((b) => b.realImg),
     answerIndex,
-    explanation: `正确答案是 ${correctBird.name}。请仔细观察它的形态特征。`,
+    explanation: `正确答案是 ${letter}（${correctBird.name}）。请仔细观察它的形态特征。`,
     birdId: correctBird.id,
     birdName: correctBird.name,
     bird: correctBird,
@@ -533,18 +552,23 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
   )
 }
 
-function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
+function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   const [qIndex, setQIndex] = useState(0)
   const [selected, setSelected] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [soundToastKey, setSoundToastKey] = useState(0)
+  const [unlockBird, setUnlockBird] = useState(null)
+  const [hintLevel, setHintLevel] = useState(0)
   const scrollRef = useRef(null)
   const correctRef = useRef(0)
 
   const question = questions[qIndex]
+  const answered = selected !== null
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
+    setHintLevel(0)
+    setUnlockBird(null)
   }, [qIndex])
 
   useEffect(() => {
@@ -580,7 +604,6 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
     )
   }
 
-  const answered = selected !== null
   const isCorrect = selected === question.answerIndex
   const isLast = qIndex === questions.length - 1
 
@@ -629,11 +652,44 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
           {question.question}
         </h2>
 
-        {question.hint && !answered && (
-          <p className="mt-2.5 flex items-start gap-1.5 text-[13px] leading-[1.6] text-ink-soft">
-            <span aria-hidden="true" className="mt-[2px] shrink-0 text-[13px]">🔍</span>
-            <span className="text-leaf-700/80">{question.hint}</span>
-          </p>
+        {question.hints?.length > 0 && !answered && (
+          <div className="mt-3">
+            {Array.isArray(question.hints) && hintLevel === 0 ? (
+              <button
+                type="button"
+                onClick={() => setHintLevel(1)}
+                className="inline-flex items-center gap-1 rounded-full bg-leaf-50 px-3 py-1.5 text-[12px] font-medium text-leaf-600 transition-colors hover:bg-leaf-100"
+              >
+                <span aria-hidden="true">💡</span>
+                <span>需要提示？</span>
+              </button>
+            ) : (
+              <div className="space-y-1.5">
+                {question.hints.slice(0, hintLevel).map((h, i) => (
+                  <p
+                    key={i}
+                    className="flex items-start gap-1.5 text-[13px] leading-[1.6] text-ink-soft"
+                  >
+                    <span aria-hidden="true" className="mt-[2px] shrink-0">💡</span>
+                    <span className="text-leaf-700/85">{h}</span>
+                  </p>
+                ))}
+                {hintLevel < question.hints.length && (
+                  <button
+                    type="button"
+                    onClick={() => setHintLevel(hintLevel + 1)}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-leaf-50 px-3 py-1 text-[12px] font-medium text-leaf-600 transition-colors hover:bg-leaf-100"
+                  >
+                    <span aria-hidden="true">💡</span>
+                    <span>再深一点</span>
+                  </button>
+                )}
+                {hintLevel >= question.hints.length && (
+                  <p className="text-[11px] text-ink-soft/60">提示已全部揭晓</p>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {(question.type === 'sound' || question.type === 'composite') && (
@@ -688,7 +744,13 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
                   setSelected(index)
                   if (index === question.answerIndex) {
                     correctRef.current += 1
-                    onCorrect(question.birdId)
+                    // 首次解锁：先弹窗，等用户确认后再点亮
+                    const alreadyUnlocked = unlocked.has(question.birdId)
+                    if (!alreadyUnlocked) {
+                      setUnlockBird(question.bird)
+                    } else {
+                      onCorrect(question.birdId)
+                    }
                   }
                 }}
                 disabled={answered}
@@ -773,7 +835,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
         </div>
       </div>
 
-      {answered && (
+      {answered && !unlockBird && (
         <div className="shrink-0 border-t border-leaf-100 bg-white px-5 pb-4 pt-3">
           <button
             type="button"
@@ -782,6 +844,51 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect }) {
           >
             {isLast ? '完成挑战' : '下一题'}
           </button>
+        </div>
+      )}
+
+      {unlockBird && (
+        <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/45 p-5">
+          <div className="animate-fade-in w-full max-w-[360px] overflow-hidden rounded-3xl bg-white shadow-[0_20px_60px_-20px_rgba(31,61,42,0.6)]">
+            <div className="bg-gradient-to-b from-leaf-50 to-white px-5 pb-5 pt-6 text-center">
+              <span className="text-[28px] leading-none">🎉</span>
+              <p className="mt-2 text-[15px] font-semibold text-leaf-700">
+                解锁新鸟类！
+              </p>
+            </div>
+
+            <div className="px-5">
+              <div className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl bg-leaf-50 shadow-[0_10px_24px_-14px_rgba(31,61,42,0.55)]">
+                <BirdImage
+                  bird={unlockBird}
+                  prefer="real"
+                  alt={unlockBird.name}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+
+              <p className="mt-4 text-center text-[22px] font-bold tracking-[0.04em] text-ink">
+                {unlockBird.name}
+              </p>
+
+              <p className="mt-2 text-[13px] leading-[1.7] text-ink-soft">
+                {unlockBird.features ?? '暂无特征描述'}
+              </p>
+            </div>
+
+            <div className="px-5 pb-5 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  onCorrect(unlockBird.id)
+                  setUnlockBird(null)
+                }}
+                className="w-full rounded-2xl bg-leaf-500 px-6 py-3.5 text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
+              >
+                太棒了！
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1220,6 +1327,7 @@ export default function App() {
           key={`${sessionLevelId}-${sessionQuestions[0]?.id ?? 'empty'}`}
           questions={sessionQuestions}
           level={sessionLevel}
+          unlocked={unlocked}
           onBack={() => setPage('home')}
           onFinish={handleQuizFinish}
           onCorrect={handleCorrect}
