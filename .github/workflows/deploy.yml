@@ -22,7 +22,7 @@ jobs:
       - name: Install and Build
         run: |
           npm install
-          npm run build
+          npm run build:github
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@v4

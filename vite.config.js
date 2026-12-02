@@ -3,7 +3,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
-export default defineConfig({
-  base: '/zhijiu/',
-  plugins: [react(), tailwindcss()],
+export default defineConfig(({ command: _command, mode: _mode }) => {
+  return {
+    base: process.env.VITE_BASE_PATH || '/',
+    plugins: [react(), tailwindcss()],
+  }
 })
