@@ -278,7 +278,13 @@ const IMAGE_TIMEOUT_MS = 10000
 const MAX_RETRY = 2
 const RETRY_DELAY_MS = 1000
 
-function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
+function BirdImage({
+  bird,
+  prefer = 'cartoon',
+  alt,
+  className = '',
+  fetchPriority,
+}) {
   const ordered =
     prefer === 'real'
       ? [bird?.realImg, bird?.cartoonImg]
@@ -404,6 +410,7 @@ function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
         alt={alt ?? bird?.name ?? ''}
         loading="lazy"
         decoding="async"
+        fetchPriority={fetchPriority}
         className={`h-full w-full object-cover transition-opacity duration-500 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
@@ -884,6 +891,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                       prefer="real"
                       alt={question.options[index]}
                       className="h-full w-full rounded-xl object-cover"
+                      fetchPriority="low"
                     />
                     <span className="pointer-events-none absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-[11px] font-medium text-white">
                       {String.fromCharCode(65 + index)}
