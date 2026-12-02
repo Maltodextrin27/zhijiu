@@ -238,10 +238,21 @@ const QUESTION_TYPE_LABELS = {
 }
 
 // public 下的图片需带上 Vite base（部署到 GitHub Pages 时为 /zhijiu/）
-const assetUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`
+// 同时对文件名（最后一个 / 之后的部分）做 encodeURIComponent，
+// 防止线上服务器不认中文 / 特殊字符路径。只编码文件名，不编码 / 或扩展名。
+function assetUrl(path) {
+  const cleanPath = path.replace(/^\//, '')
+  const lastSlash = cleanPath.lastIndexOf('/')
+  if (lastSlash === -1) {
+    return `${import.meta.env.BASE_URL}${encodeURIComponent(cleanPath)}`
+  }
+  const dir = cleanPath.slice(0, lastSlash + 1)
+  const file = cleanPath.slice(lastSlash + 1)
+  return `${import.meta.env.BASE_URL}${dir}${encodeURIComponent(file)}`
+}
 const BIRDS_BY_NAME = new Map(ALL_BIRDS.map((bird) => [bird.name, bird]))
 
-// 图片回退：手绘图 → 实拍图 → 浅灰占位卡片（带鸟名）
+// 图片回退链：优先 prefer → 备用 → 浅灰静默占位卡
 function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
   const ordered =
     prefer === 'real'
@@ -252,14 +263,19 @@ function BirdImage({ bird, prefer = 'cartoon', alt, className = '' }) {
   const [failure, setFailure] = useState({ key: chainKey, count: 0 })
   const failedCount = failure.key === chainKey ? failure.count : 0
   const src = candidates[failedCount]
+  // 是否已经把所有候选路径都试过一遍（网络失败 / 404）
+  const exhausted = failedCount >= candidates.length
 
-  if (!src) {
+  // 没有任何路径可用，或所有候选都失败 → 显示低调灰色占位卡
+  if (!src || exhausted) {
     return (
       <div
-        className={`flex flex-col items-center justify-center gap-1.5 bg-[#f0f1ef] px-2 text-center text-ink-soft/70 ${className}`}
+        className={`flex flex-col items-center justify-center gap-1 bg-gray-100 text-gray-400 ${className}`}
       >
-        <BirdIcon className="h-7 w-7 opacity-40" />
-        <span className="text-[12px] leading-[1.4]">{bird?.name ?? '未知鸟类'}</span>
+        <span aria-hidden="true" className="text-[22px] leading-none opacity-70">
+          ❓
+        </span>
+        <span className="text-[11px] leading-[1.4]">暂无图片</span>
       </div>
     )
   }
