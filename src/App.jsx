@@ -284,6 +284,7 @@ function BirdImage({
   alt,
   className = '',
   fetchPriority,
+  loading = 'lazy',
 }) {
   const ordered =
     prefer === 'real'
@@ -408,7 +409,7 @@ function BirdImage({
         key={srcKey}
         src={imgSrc}
         alt={alt ?? bird?.name ?? ''}
-        loading="lazy"
+        loading={loading}
         decoding="async"
         fetchPriority={fetchPriority}
         className={`h-full w-full object-cover transition-opacity duration-500 ${
@@ -940,6 +941,8 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                       prefer="cartoon"
                       alt={`${question.bird.name} 手绘图`}
                       className="h-full w-full object-cover"
+                      loading="eager"
+                      fetchPriority="high"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -986,6 +989,8 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                   prefer="real"
                   alt={unlockBird.name}
                   className="h-full w-full object-cover"
+                  loading="eager"
+                  fetchPriority="high"
                 />
               </div>
 
