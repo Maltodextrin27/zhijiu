@@ -63,12 +63,12 @@ for (const name of names) {
   const slug = slugMap.get(name)
   const broken = toBrokenSlug(name)
   for (const suffix of ['', '_cartoon']) {
-    const target = `${slug}${suffix}.png`
+    const target = `${slug}${suffix}.webp`
     // 候选源：已是正确名 / 旧错误名 / 原始中文名
     const source = pickExisting([
       target,
-      `${broken}${suffix}.png`,
-      `${name}${suffix}.png`,
+      `${broken}${suffix}.webp`,
+      `${name}${suffix}.webp`,
     ])
     if (!source) continue // 这只鸟没放图，跳过
     if (source === target) continue // 已是目标名
@@ -106,8 +106,8 @@ const slugBlockLines = [
   slugLines,
   '}',
   'const slugOf = (name) => BIRD_SLUG[name] ?? name',
-  'const realImageOf = (name) => `/images/${slugOf(name)}.png`',
-  'const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.png`',
+  'const realImageOf = (name) => `/images/${slugOf(name)}.webp`',
+  'const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.webp`',
 ]
 const slugBlock = slugBlockLines.join(EOL)
 
@@ -129,7 +129,7 @@ if (data.includes('const BIRD_SLUG')) {
 
 // additionalBirds 里行内拼接的手绘图路径，统一走 cartoonImageOf（幂等：已是函数调用则不变）
 data = data.replace(
-  "cartoonImg: `/images/${name}_cartoon.png`,",
+  "cartoonImg: `/images/${name}_cartoon.webp`,",
   'cartoonImg: cartoonImageOf(name),',
 )
 

@@ -17,8 +17,8 @@ const baseLevels = [
         name: '麻雀',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/sparrow_cartoon.png',
-        realImg: '/images/sparrow_real.png',
+        cartoonImg: '/images/sparrow_cartoon.webp',
+        realImg: '/images/sparrow_real.webp',
         features:
           '脸颊白色但有一块黑斑，背部栗褐色带黑纹；几乎总在人类活动区成群出现，叫声"叽叽喳喳"。',
         questions: [
@@ -39,8 +39,8 @@ const baseLevels = [
         name: '珠颈斑鸠',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/dove_cartoon.png',
-        realImg: '/images/dove_real.png',
+        cartoonImg: '/images/dove_cartoon.webp',
+        realImg: '/images/dove_real.webp',
         features:
           '体形像鸽子，颈部有一圈布满白点的黑色羽带（"珍珠颈"）；叫声是反复、低沉的"咕咕—咕咕"，鸣叫时身体常伴随点头动作。',
         questions: [
@@ -61,8 +61,8 @@ const baseLevels = [
         name: '乌鸫',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/blackbird_cartoon.png',
-        realImg: '/images/blackbird_real.png',
+        cartoonImg: '/images/blackbird_cartoon.webp',
+        realImg: '/images/blackbird_real.webp',
         features:
           '通体黑色，但嘴是鲜明的黄色（雄鸟）或暗褐色（雌鸟/幼鸟），眼圈偏金黄；鸣声极其婉转多变，有"百舌鸟"之称。',
         questions: [
@@ -83,8 +83,8 @@ const baseLevels = [
         name: '白头鹎',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/bulbul_cartoon.png',
-        realImg: '/images/bulbul_real.png',
+        cartoonImg: '/images/bulbul_cartoon.webp',
+        realImg: '/images/bulbul_real.webp',
         features:
           '头顶后部有一块醒目的白色枕斑，像一小撮白发；体羽灰绿，翅缘带黄绿色；叫声洪亮清脆、复杂多变。',
         questions: [
@@ -105,8 +105,8 @@ const baseLevels = [
         name: '鹊鸲',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/magpierobin_cartoon.png',
-        realImg: '/images/mapierobin_real.png',
+        cartoonImg: '/images/magpierobin_cartoon.webp',
+        realImg: '/images/mapierobin_real.webp',
         features:
           '黑白相间，像小号的喜鹊，但尾巴常上翘。叫声极其清脆婉转，被称为"四喜鸟"。',
         questions: [
@@ -143,8 +143,8 @@ const baseLevels = [
         name: '白鹡鸰',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/wagtail_cartoon.png',
-        realImg: '/images/wagtail_real.png',
+        cartoonImg: '/images/wagtail_cartoon.webp',
+        realImg: '/images/wagtail_real.webp',
         features:
           '黑白灰配色干净利落，尾巴不停上下摆动；飞行呈波浪式，边飞边叫，声音清脆似"机灵-机灵-"。',
         questions: [
@@ -165,8 +165,8 @@ const baseLevels = [
         name: '喜鹊',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/magpie_cartoon.png',
-        realImg: '/images/magpie_real.png',
+        cartoonImg: '/images/magpie_cartoon.webp',
+        realImg: '/images/magpie_real.webp',
         features:
           '黑白分明，头、颈、胸黑色，腹部白色，翅上有白斑，尾长呈楔形；叫声响亮、粗哑、单调的"嘎嘎"声。',
         questions: [
@@ -187,8 +187,8 @@ const baseLevels = [
         name: '夜鹭',
         category: 'water',
         level: '入门',
-        cartoonImg: '/images/heron_cartoon.png',
-        realImg: '/images/heron_real.png',
+        cartoonImg: '/images/heron_cartoon.webp',
+        realImg: '/images/heron_real.webp',
         features:
           '体较粗胖、颈短，头顶至背部黑绿色带金属光泽；白天常缩脖静立水边，黄昏后活跃。',
         questions: [
@@ -209,8 +209,8 @@ const baseLevels = [
         name: '白鹭',
         category: 'water',
         level: '入门',
-        cartoonImg: '/images/egret_cartoon.png',
-        realImg: '/images/egret_real.png',
+        cartoonImg: '/images/egret_cartoon.webp',
+        realImg: '/images/egret_real.webp',
         features:
           '通体白色，体态修长，颈和腿都明显长于夜鹭；通常安静，受惊起飞时发出低沉、嘶哑的"呱——"声。',
         questions: [
@@ -231,8 +231,8 @@ const baseLevels = [
         name: '普通翠鸟',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/kingfisher_cartoon.png',
-        realImg: '/images/kingfisher_real.png',
+        cartoonImg: '/images/kingfisher_cartoon.webp',
+        realImg: '/images/kingfisher_real.webp',
         features:
           '嘴长而尖，背部羽毛闪亮蓝色，腹部橙色。常在水边疾飞，捕鱼高手。',
         questions: [
@@ -564,8 +564,8 @@ const BIRD_SLUG = {
   "短耳鸮": "duanerxiao",
 }
 const slugOf = (name) => BIRD_SLUG[name] ?? name
-const realImageOf = (name) => `/images/${slugOf(name)}.png`
-const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.png`
+const realImageOf = (name) => `/images/${slugOf(name)}.webp`
+const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.webp`
 
 export const levelsData = baseLevels.map((level) => ({
   ...level,
