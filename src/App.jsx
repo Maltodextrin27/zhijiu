@@ -938,8 +938,8 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-leaf-100">
                     <BirdImage
                       bird={question.bird}
-                      prefer="cartoon"
-                      alt={`${question.bird.name} 手绘图`}
+                      prefer="real"
+                      alt={`${question.bird.name} 实拍图`}
                       className="h-full w-full object-cover"
                       loading="eager"
                       fetchPriority="high"
