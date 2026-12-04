@@ -1182,17 +1182,37 @@ function DexPage({ onBack, unlocked, onReset }) {
   )
 }
 
+const RESIDENCY_STYLES = {
+  留鸟: 'bg-green-100 text-green-800',
+  冬候鸟: 'bg-sky-100 text-sky-800',
+  夏候鸟: 'bg-amber-100 text-amber-800',
+  旅鸟: 'bg-violet-100 text-violet-800',
+  迷鸟: 'bg-rose-100 text-rose-800',
+  '夏候鸟/旅鸟': 'bg-amber-100 text-amber-800',
+}
+
 function BirdModal({ bird, onClose }) {
   const [mode, setMode] = useState('cartoon')
+  const [activeFormIndex, setActiveFormIndex] = useState(0)
+  const [isClosing, setIsClosing] = useState(false)
 
   const label = mode === 'cartoon' ? '手绘图' : '实拍图'
+  const handleClose = () => {
+    if (isClosing) return
+    setIsClosing(true)
+    setTimeout(onClose, 180)
+  }
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center p-5">
+    <div
+      className={`absolute inset-0 z-50 flex items-center justify-center p-5 transition-opacity duration-200 ${
+        isClosing ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`}
+    >
       <button
         type="button"
         aria-label="关闭弹窗"
-        onClick={onClose}
+        onClick={handleClose}
         className="absolute inset-0 bg-black/45"
       />
 
@@ -1200,20 +1220,39 @@ function BirdModal({ bird, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label={`${bird.name}详情`}
-        className="animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-3xl bg-white shadow-[0_24px_60px_-16px_rgba(0,0,0,0.5)]"
+        className={`animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-[16px] border-0 bg-white transition-all duration-200 ${
+          isClosing ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
+        }`}
       >
-        <div className="relative aspect-square w-full overflow-hidden bg-leaf-100">
+        <div className="overflow-hidden rounded-[16px] border-0 bg-white shadow-[0_24px_60px_-16px_rgba(0,0,0,0.5)]">
+        {bird.forms?.length > 1 && (
+          <div className="flex flex-wrap justify-center gap-2 border-b border-leaf-50 bg-white/95 px-5 py-3" aria-label="形态切换">
+            {bird.forms.map((form, index) => (
+              <button
+                key={`${form.label}-${form.imageUrl}`}
+                type="button"
+                aria-pressed={activeFormIndex === index}
+                onClick={() => setActiveFormIndex(index)}
+                className={`rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                  activeFormIndex === index
+                    ? 'border-[#2e7d32] bg-[#2e7d32] text-white'
+                    : 'border-gray-300 bg-white text-gray-600'
+                }`}
+              >
+                {form.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="relative aspect-square w-full overflow-hidden bg-white [border-radius:16px_16px_0_0]">
           <BirdImage
             key={`${bird.id}-${mode}`}
             bird={bird}
             prefer={mode}
             alt={`${bird.name} — ${label}`}
-            className="h-full w-full animate-fade-in object-cover"
+            className="h-full w-full animate-fade-in bg-white [border-radius:16px_16px_0_0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:[border-radius:16px_16px_0_0] [&_img]:object-cover"
           />
-
-          <span className="absolute left-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white">
-            当前：{label}
-          </span>
 
           <button
             type="button"
@@ -1223,25 +1262,62 @@ function BirdModal({ bird, onClose }) {
             className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-md transition-colors active:bg-white"
           >
             <SwitchIcon className="h-3.5 w-3.5" />
-            切换图片
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭"
-            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white transition-colors active:bg-black/60"
-          >
-            <CloseIcon className="h-4 w-4" />
+            切换为{mode === 'real' ? '手绘图' : '实拍图'}
           </button>
         </div>
 
         <div className="px-5 pb-5 pt-4">
-          <h3 className="text-[20px] font-semibold text-ink">{bird.name}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h3 className="min-w-0 text-[20px] font-semibold text-ink">{bird.name}</h3>
+            <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
+              {bird.activity?.includes('day') && (
+                <span className="text-[14px] leading-none" title="白天活动" aria-label="白天活动">
+                  ☀️
+                </span>
+              )}
+              {bird.activity?.includes('night') && (
+                <span className="text-[14px] leading-none" title="夜间活动" aria-label="夜间活动">
+                  🌙
+                </span>
+              )}
+              {bird.activity?.includes('crepuscular') && (
+                <span className="text-[14px] leading-none" title="晨昏活动" aria-label="晨昏活动">
+                  🌇
+                </span>
+              )}
+              <span
+                className={`rounded-full px-2.5 py-1 text-[12px] font-medium leading-none ${
+                  RESIDENCY_STYLES[bird.residency] ?? 'bg-gray-100 text-gray-700'
+                }`}
+              >
+                {bird.residency}
+              </span>
+            </div>
+          </div>
+          {(bird.englishName || bird.scientificName) && (
+            <div className="mt-1 space-y-0.5 text-[13px] leading-[1.4] text-[#666666]">
+              {bird.englishName && <p>{bird.englishName}</p>}
+              {bird.scientificName && (
+                <p>
+                  <i>{bird.scientificName}</i>
+                </p>
+              )}
+            </div>
+          )}
           <p className="mt-1.5 text-[14px] leading-[1.7] text-ink-soft">
             {bird.features}
           </p>
         </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="关闭"
+          className="absolute right-3 top-3 z-50 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-[0_2px_4px_rgba(0,0,0,0.1)] transition-colors active:bg-white"
+        >
+          <CloseIcon className="h-4 w-4" />
+        </button>
       </div>
     </div>
   )

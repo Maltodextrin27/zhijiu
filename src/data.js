@@ -567,12 +567,304 @@ const slugOf = (name) => BIRD_SLUG[name] ?? name
 const realImageOf = (name) => `/images/${slugOf(name)}.webp`
 const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.webp`
 
+// 多形态配置：依次为雌性、亚成鸟、非繁殖羽；未配置的鸟保持空 forms。
+const FORM_FLAGS = {
+  普通翠鸟: [true, false, false],
+  戴胜: [false, true, false],
+  鹊鸲: [true, false, false],
+  环颈雉: [true, false, false],
+  绿头鸭: [true, false, true],
+  鸳鸯: [true, false, false],
+  小鸊鷉: [false, false, true],
+  白鹭: [false, false, true],
+  大白鹭: [false, false, true],
+  中白鹭: [false, false, true],
+  普通鸬鹚: [false, false, true],
+  斑嘴鸭: [true, false, false],
+  赤麻鸭: [true, false, false],
+  普通秋沙鸭: [true, false, false],
+  红嘴鸥: [false, true, false],
+  西伯利亚银鸥: [false, true, false],
+  北红尾鸲: [true, false, false],
+  大斑啄木鸟: [true, false, false],
+  乌灰鸫: [true, false, false],
+  灰背鸫: [true, false, false],
+  白腹鸫: [true, false, false],
+  斑鸫: [true, false, false],
+  红胁蓝尾鸲: [true, false, false],
+  白腹蓝鹟: [true, false, false],
+  鸲姬鹟: [true, false, false],
+  白鹇: [true, false, false],
+  黄喉鹀: [true, false, false],
+  灰头鹀: [true, false, false],
+  红隼: [true, false, false],
+  黑翅鸢: [false, true, false],
+  凤头鹰: [false, true, false],
+  普通鵟: [false, true, false],
+  斑头鸺鹠: [false, true, false],
+  领角鸮: [false, true, false],
+  短耳鸮: [false, true, false],
+}
+
+const FORM_DESCRIPTIONS = {
+  普通翠鸟: { female: '雌鸟下嘴基为红色，雄鸟嘴全黑。' },
+  戴胜: { juvenile: '亚成鸟羽色较成鸟暗淡。' },
+  鹊鸲: { female: '雌鸟偏灰褐色，雄鸟以黑白羽色为主。' },
+  环颈雉: { female: '雌雄差异极大，雌鸟整体呈隐蔽的褐色斑驳羽色。' },
+  绿头鸭: { nonBreeding: '雄鸟非繁殖羽较暗淡，外观更接近雌鸟。' },
+  小鸊鷉: { nonBreeding: '非繁殖羽明显较暗淡，可与繁殖羽对比观察。' },
+  白鹭: { nonBreeding: '繁殖期有长饰羽，非繁殖羽饰羽减少或消失。' },
+  大白鹭: { nonBreeding: '繁殖期有长饰羽，非繁殖羽饰羽减少或消失。' },
+  中白鹭: { nonBreeding: '繁殖期有长饰羽，非繁殖羽饰羽减少或消失。' },
+  普通鸬鹚: { nonBreeding: '繁殖期头颈部有白丝状羽，非繁殖羽较不明显。' },
+  斑嘴鸭: { female: '雌雄相似度较高，可对比翼镜等细节。' },
+  红嘴鸥: { juvenile: '亚成鸟常呈褐色斑驳状，与成鸟羽色不同。' },
+  西伯利亚银鸥: { juvenile: '亚成鸟常呈褐色斑驳状，与成鸟羽色不同。' },
+  大斑啄木鸟: { female: '雄鸟枕部有红斑，雌鸟无此红斑。' },
+  白鹇: { female: '雌雄差异极大，可对比体型、羽色与尾羽。' },
+  黑翅鸢: { juvenile: '亚成鸟胸腹部常有纵纹，与成鸟不同。' },
+  凤头鹰: { juvenile: '亚成鸟与成鸟的斑纹差异明显。' },
+  普通鵟: { juvenile: '亚成鸟与成鸟的斑纹差异明显。' },
+}
+
+// 生成多形态 Mock 数据。默认主图始终使用原 realImg，其他形态按 slug 与后缀拼接。
+export function generateFormsData(
+  birdName,
+  hasFemale = false,
+  hasJuvenile = false,
+  hasNonBreeding = false,
+) {
+  if (!hasFemale && !hasJuvenile && !hasNonBreeding) return []
+
+  const slug = slugOf(birdName)
+  const descriptions = FORM_DESCRIPTIONS[birdName] ?? {}
+  const defaultLabel = hasFemale ? '雄鸟' : hasNonBreeding ? '繁殖羽' : '成鸟'
+  const forms = [
+    {
+      label: defaultLabel,
+      imageUrl: realImageOf(birdName),
+      desc: descriptions.default ?? `默认主图，展示${defaultLabel}形态。`,
+    },
+  ]
+
+  if (hasFemale) {
+    forms.push({
+      label: '雌鸟',
+      imageUrl: `/images/${slug}_f.webp`,
+      desc: descriptions.female ?? '雌鸟形态，可与默认主图对比观察。',
+    })
+  }
+  if (hasJuvenile) {
+    forms.push({
+      label: '亚成鸟',
+      imageUrl: `/images/${slug}_j.webp`,
+      desc: descriptions.juvenile ?? '亚成鸟形态，羽色和斑纹可能与成鸟不同。',
+    })
+  }
+  if (hasNonBreeding) {
+    const maleNonBreeding = hasFemale
+    forms.push({
+      label: maleNonBreeding ? '雄鸟非繁殖羽' : '非繁殖羽',
+      imageUrl: `/images/${slug}_${maleNonBreeding ? 'm_nb' : 'nb'}.webp`,
+      desc: descriptions.nonBreeding ?? '非繁殖羽形态，可与默认主图对比观察。',
+    })
+  }
+
+  return forms
+}
+
+const formsOf = (name) => generateFormsData(name, ...(FORM_FLAGS[name] ?? []))
+
+// 活动时间与居留状态 Mock 数据；未列出的鸟默认白天活动、留鸟。
+const ACTIVITY_BY_BIRD = {
+  夜鹭: ['day', 'night'],
+  普通夜鹰: ['night'],
+  斑头鸺鹠: ['night'],
+  领角鸮: ['night'],
+  短耳鸮: ['day', 'night'],
+  四声杜鹃: ['day', 'night']
+}
+
+const RESIDENCY_BY_BIRD = {
+  中白鹭: '夏候鸟/旅鸟',
+  家燕: '夏候鸟',
+  金腰燕: '夏候鸟',
+  黑枕黄鹂: '夏候鸟',
+  大杜鹃: '夏候鸟',
+  四声杜鹃: '夏候鸟',
+  三宝鸟: '夏候鸟',
+  普通夜鹰: '夏候鸟',
+  白腹蓝鹟: '旅鸟',
+  鸲姬鹟: '旅鸟',
+  红尾伯劳: '夏候鸟',
+  绿头鸭: '冬候鸟',
+  鸳鸯: '留鸟/冬候鸟',
+  普通鸬鹚: '冬候鸟',
+  赤麻鸭: '冬候鸟',
+  普通秋沙鸭: '冬候鸟',
+  红嘴鸥: '冬候鸟',
+  西伯利亚银鸥: '冬候鸟',
+  凤头麦鸡: '冬候鸟',
+  北红尾鸲: '冬候鸟',
+  乌灰鸫: '冬候鸟',
+  灰背鸫: '冬候鸟',
+  白腹鸫: '冬候鸟',
+  斑鸫: '冬候鸟',
+  黄喉鹀: '冬候鸟',
+  灰头鹀: '冬候鸟',
+  燕雀: '冬候鸟',
+  小鹀: '冬候鸟',
+  黄雀: '冬候鸟',
+  普通鵟: '冬候鸟',
+  短耳鸮: '冬候鸟',
+  红胁蓝尾鸲: '冬候鸟',
+  黄眉柳莺: '旅鸟',
+  黄腰柳莺: '冬候鸟',
+  极北柳莺: '旅鸟',
+  褐柳莺: '旅鸟',
+  灰头麦鸡: '夏候鸟',
+  黑翅长脚鹬: '旅鸟',
+  反嘴鹬: '冬候鸟',
+  金眶鸻: '夏候鸟',
+  环颈鸻: '冬候鸟',
+  白眉鹀: '冬候鸟',
+}
+
+const activityOf = (name) => ACTIVITY_BY_BIRD[name] ?? ['day']
+const residencyOf = (name) => RESIDENCY_BY_BIRD[name] ?? '留鸟'
+
+const INTERNATIONAL_BIRD_NAMES = {
+  麻雀: { englishName: 'Eurasian Tree Sparrow', scientificName: 'Passer montanus' },
+  乌鸫: { englishName: 'Chinese Blackbird', scientificName: 'Turdus mandarinus' },
+  珠颈斑鸠: { englishName: 'Spotted Dove', scientificName: 'Spilopelia chinensis' },
+  白头鹎: { englishName: 'Light-vented Bulbul', scientificName: 'Pycnonotus sinensis' },
+  白鹡鸰: { englishName: 'White Wagtail', scientificName: 'Motacilla alba' },
+  喜鹊: { englishName: 'Oriental Magpie', scientificName: 'Pica serica' },
+  普通翠鸟: { englishName: 'Common Kingfisher', scientificName: 'Alcedo atthis' },
+  鹊鸲: { englishName: 'Oriental Magpie-Robin', scientificName: 'Copsychus saularis' },
+  戴胜: { englishName: 'Eurasian Hoopoe', scientificName: 'Upupa epops' },
+  大山雀: { englishName: 'Cinereous Tit', scientificName: 'Parus cinereus' },
+  红头长尾山雀: { englishName: 'Black-throated Bushtit', scientificName: 'Aegithalos concinnus' },
+  黑脸噪鹛: { englishName: 'Masked Laughingthrush', scientificName: 'Pterorhinus perspicillatus' },
+  灰喜鹊: { englishName: 'Azure-winged Magpie', scientificName: 'Cyanopica cyanus' },
+  暗绿绣眼鸟: { englishName: "Swinhoe's White-eye", scientificName: 'Zosterops simplex' },
+  家燕: { englishName: 'Barn Swallow', scientificName: 'Hirundo rustica' },
+  八哥: { englishName: 'Crested Myna', scientificName: 'Acridotheres cristatellus' },
+  丝光椋鸟: { englishName: 'Red-billed Starling', scientificName: 'Spodiopsar sericeus' },
+  红嘴蓝鹊: { englishName: 'Red-billed Blue Magpie', scientificName: 'Urocissa erythroryncha' },
+  棕背伯劳: { englishName: 'Long-tailed Shrike', scientificName: 'Lanius schach' },
+  黄腹山雀: { englishName: 'Yellow-bellied Tit', scientificName: 'Pardaliparus venustulus' },
+  画眉: { englishName: 'Chinese Hwamei', scientificName: 'Garrulax canorus' },
+  黑枕黄鹂: { englishName: 'Black-naped Oriole', scientificName: 'Oriolus chinensis' },
+  灰椋鸟: { englishName: 'White-cheeked Starling', scientificName: 'Spodiopsar cineraceus' },
+  金翅雀: { englishName: 'Oriental Greenfinch', scientificName: 'Chloris sinica' },
+  黑尾蜡嘴雀: { englishName: 'Chinese Grosbeak', scientificName: 'Eophona migratoria' },
+  金腰燕: { englishName: 'Eastern Red-rumped Swallow', scientificName: 'Cecropis daurica' },
+  黑领椋鸟: { englishName: 'Black-collared Starling', scientificName: 'Gracupica nigricollis' },
+  红耳鹎: { englishName: 'Red-whiskered Bulbul', scientificName: 'Pycnonotus jocosus' },
+  领雀嘴鹎: { englishName: 'Collared Finchbill', scientificName: 'Spizixos semitorques' },
+  环颈雉: { englishName: 'Ring-necked Pheasant', scientificName: 'Phasianus colchicus' },
+  大嘴乌鸦: { englishName: 'Large-billed Crow', scientificName: 'Corvus macrorhynchos' },
+  棕头鸦雀: { englishName: 'Vinous-throated Parrotbill', scientificName: 'Sinosuthora webbiana' },
+  银喉长尾山雀: { englishName: 'Silver-throated Bushtit', scientificName: 'Aegithalos glaucogularis' },
+  松鸦: { englishName: 'Eurasian Jay', scientificName: 'Garrulus glandarius' },
+  白腰文鸟: { englishName: 'White-rumped Munia', scientificName: 'Lonchura striata' },
+  斑文鸟: { englishName: 'Scaly-breasted Munia', scientificName: 'Lonchura punctulata' },
+  夜鹭: { englishName: 'Black-crowned Night Heron', scientificName: 'Nycticorax nycticorax' },
+  白鹭: { englishName: 'Little Egret', scientificName: 'Egretta garzetta' },
+  小鸊鷉: { englishName: 'Little Grebe', scientificName: 'Tachybaptus ruficollis' },
+  黑水鸡: { englishName: 'Common Moorhen', scientificName: 'Gallinula chloropus' },
+  绿头鸭: { englishName: 'Mallard', scientificName: 'Anas platyrhynchos' },
+  鸳鸯: { englishName: 'Mandarin Duck', scientificName: 'Aix galericulata' },
+  大白鹭: { englishName: 'Great Egret', scientificName: 'Ardea alba' },
+  普通鸬鹚: { englishName: 'Great Cormorant', scientificName: 'Phalacrocorax carbo' },
+  白骨顶: { englishName: 'Eurasian Coot', scientificName: 'Fulica atra' },
+  斑嘴鸭: { englishName: 'Eastern Spot-billed Duck', scientificName: 'Anas zonorhyncha' },
+  池鹭: { englishName: 'Chinese Pond Heron', scientificName: 'Ardeola bacchus' },
+  苍鹭: { englishName: 'Grey Heron', scientificName: 'Ardea cinerea' },
+  牛背鹭: { englishName: 'Eastern Cattle Egret', scientificName: 'Bubulcus coromandus' },
+  中白鹭: { englishName: 'Intermediate Egret', scientificName: 'Ardea intermedia' },
+  凤头鸊鷉: { englishName: 'Great Crested Grebe', scientificName: 'Podiceps cristatus' },
+  白胸苦恶鸟: { englishName: 'White-breasted Waterhen', scientificName: 'Amaurornis phoenicurus' },
+  灰头麦鸡: { englishName: 'Grey-headed Lapwing', scientificName: 'Vanellus cinereus' },
+  凤头麦鸡: { englishName: 'Northern Lapwing', scientificName: 'Vanellus vanellus' },
+  红嘴鸥: { englishName: 'Black-headed Gull', scientificName: 'Chroicocephalus ridibundus' },
+  黑翅长脚鹬: { englishName: 'Black-winged Stilt', scientificName: 'Himantopus himantopus' },
+  赤麻鸭: { englishName: 'Ruddy Shelduck', scientificName: 'Tadorna ferruginea' },
+  绿翅鸭: { englishName: 'Eurasian Teal', scientificName: 'Anas crecca' },
+  赤膀鸭: { englishName: 'Gadwall', scientificName: 'Mareca strepera' },
+  普通秋沙鸭: { englishName: 'Common Merganser', scientificName: 'Mergus merganser' },
+  黄苇鳽: { englishName: 'Yellow Bittern', scientificName: 'Ixobrychus sinensis' },
+  纯色山鹪莺: { englishName: 'Zitting Cisticola', scientificName: 'Cisticola juncidis' },
+  红尾水鸲: { englishName: 'Plumbeous Water Redstart', scientificName: 'Phoenicurus fuliginosus' },
+  琵嘴鸭: { englishName: 'Northern Shoveler', scientificName: 'Spatula clypeata' },
+  西伯利亚银鸥: { englishName: 'Vega Gull', scientificName: 'Larus vegae' },
+  环颈鸻: { englishName: 'Kentish Plover', scientificName: 'Anarhynchus alexandrinus' },
+  金眶鸻: { englishName: 'Little Ringed Plover', scientificName: 'Charadrius dubius' },
+  长嘴剑鸻: { englishName: 'Long-billed Plover', scientificName: 'Charadrius placidus' },
+  反嘴鹬: { englishName: 'Pied Avocet', scientificName: 'Recurvirostra avosetta' },
+  白腰草鹬: { englishName: 'Green Sandpiper', scientificName: 'Tringa ochropus' },
+  林鹬: { englishName: 'Wood Sandpiper', scientificName: 'Tringa glareola' },
+  矶鹬: { englishName: 'Common Sandpiper', scientificName: 'Actitis hypoleucos' },
+  中华攀雀: { englishName: 'Chinese Penduline Tit', scientificName: 'Remiz consobrinus' },
+  白冠燕尾: { englishName: 'White-crowned Forktail', scientificName: 'Enicurus leschenaulti' },
+  北红尾鸲: { englishName: 'Daurian Redstart', scientificName: 'Phoenicurus auroreus' },
+  山斑鸠: { englishName: 'Oriental Turtle Dove', scientificName: 'Streptopelia orientalis' },
+  大斑啄木鸟: { englishName: 'Great Spotted Woodpecker', scientificName: 'Dendrocopos major' },
+  灰胸竹鸡: { englishName: 'Chinese Bamboo Partridge', scientificName: 'Bambusicola thoracicus' },
+  乌灰鸫: { englishName: 'Japanese Thrush', scientificName: 'Turdus cardis' },
+  灰背鸫: { englishName: 'Grey-backed Thrush', scientificName: 'Turdus hortulorum' },
+  白腹鸫: { englishName: 'Pale Thrush', scientificName: 'Turdus pallidus' },
+  斑鸫: { englishName: 'Dusky Thrush', scientificName: 'Turdus eunomus' },
+  红胁蓝尾鸲: { englishName: 'Orange-flanked Bluetail', scientificName: 'Tarsiger cyanurus' },
+  黄喉鹀: { englishName: 'Yellow-throated Bunting', scientificName: 'Emberiza elegans' },
+  棕扇尾莺: { englishName: 'Zitting Cisticola', scientificName: 'Cisticola juncidis' },
+  北灰鹟: { englishName: 'Asian Brown Flycatcher', scientificName: 'Muscicapa dauurica' },
+  白腹蓝鹟: { englishName: 'Blue-and-white Flycatcher', scientificName: 'Cyanoptila cyanomelana' },
+  鸲姬鹟: { englishName: 'Mugimaki Flycatcher', scientificName: 'Ficedula mugimaki' },
+  红尾伯劳: { englishName: 'Brown Shrike', scientificName: 'Lanius cristatus' },
+  燕雀: { englishName: 'Brambling', scientificName: 'Fringilla montifringilla' },
+  灰鹡鸰: { englishName: 'Grey Wagtail', scientificName: 'Motacilla cinerea' },
+  白鹇: { englishName: 'Silver Pheasant', scientificName: 'Lophura nycthemera' },
+  灰树鹊: { englishName: 'Grey Treepie', scientificName: 'Dendrocitta formosae' },
+  栗背短脚鹎: { englishName: 'Chestnut Bulbul', scientificName: 'Hemixos castanonotus' },
+  绿翅短脚鹎: { englishName: 'Mountain Bulbul', scientificName: 'Ixos mcclellandii' },
+  灰头鹀: { englishName: 'Black-faced Bunting', scientificName: 'Emberiza spodocephala' },
+  三宝鸟: { englishName: 'Dollarbird', scientificName: 'Eurystomus orientalis' },
+  白眉鹀: { englishName: "Tristram's Bunting", scientificName: 'Emberiza tristrami' },
+  小鹀: { englishName: 'Little Bunting', scientificName: 'Emberiza pusilla' },
+  黄眉柳莺: { englishName: 'Yellow-browed Warbler', scientificName: 'Phylloscopus inornatus' },
+  黄腰柳莺: { englishName: "Pallas's Leaf Warbler", scientificName: 'Phylloscopus proregulus' },
+  极北柳莺: { englishName: 'Arctic Warbler', scientificName: 'Phylloscopus borealis' },
+  褐柳莺: { englishName: 'Dusky Warbler', scientificName: 'Phylloscopus fuscatus' },
+  黄雀: { englishName: 'Eurasian Siskin', scientificName: 'Spinus spinus' },
+  强脚树莺: { englishName: 'Brownish-flanked Bush Warbler', scientificName: 'Horornis fortipes' },
+  斑姬啄木鸟: { englishName: 'Speckled Piculet', scientificName: 'Picumnus innominatus' },
+  星头啄木鸟: { englishName: 'Grey-capped Pygmy Woodpecker', scientificName: 'Yungipicus canicapillus' },
+  棕脸鹟莺: { englishName: 'Rufous-faced Warbler', scientificName: 'Abroscopus albogularis' },
+  红头穗鹛: { englishName: 'Rufous-capped Babbler', scientificName: 'Cyanoderma ruficeps' },
+  红隼: { englishName: 'Common Kestrel', scientificName: 'Falco tinnunculus' },
+  黑翅鸢: { englishName: 'Black-winged Kite', scientificName: 'Elanus caeruleus' },
+  凤头鹰: { englishName: 'Crested Goshawk', scientificName: 'Accipiter trivirgatus' },
+  斑头鸺鹠: { englishName: 'Asian Barred Owlet', scientificName: 'Glaucidium cuculoides' },
+  四声杜鹃: { englishName: 'Indian Cuckoo', scientificName: 'Cuculus micropterus' },
+  大杜鹃: { englishName: 'Common Cuckoo', scientificName: 'Cuculus canorus' },
+  普通鵟: { englishName: 'Eastern Buzzard', scientificName: 'Buteo japonicus' },
+  普通夜鹰: { englishName: 'Grey Nightjar', scientificName: 'Caprimulgus jotaka' },
+  领角鸮: { englishName: 'Collared Scops Owl', scientificName: 'Otus lettia' },
+  短耳鸮: { englishName: 'Short-eared Owl', scientificName: 'Asio flammeus' },
+}
+
 export const levelsData = baseLevels.map((level) => ({
   ...level,
   birds: level.birds.map((bird) => ({
     ...bird,
     realImg: realImageOf(bird.name),
     cartoonImg: cartoonImageOf(bird.name),
+    forms: formsOf(bird.name),
+    activity: activityOf(bird.name),
+    residency: residencyOf(bird.name),
+    ...(INTERNATIONAL_BIRD_NAMES[bird.name] ?? {}),
     questions: [...bird.questions, ...(EXTRA_QUESTIONS[bird.id] ?? [])],
   })),
 }))
@@ -1921,11 +2213,11 @@ const QUESTION_BANK = {
       id: 'greyTreepie-q1',
       type: 'appearance',
       question:
-        '在树冠层有一只鸟，它的头部和脸部是黑色的，身体大部分是灰白色的，尾巴很长，最特别的是它的尾巴根部（尾下覆羽）有一块鲜红色。它是？',
+        '在树冠层有一只鸟，它的头部和脸部是黑色的，身体大部分是灰白色的，尾巴很长，最特别的是它的尾巴根部（尾下覆羽）有一块橘黄色。它是？',
       options: ['红嘴蓝鹊', '灰树鹊', '喜鹊', '黑领椋鸟'],
       answerIndex: 1,
       explanation:
-        '灰树鹊最大的特点是“黑脸”加上“红屁股”（尾下覆羽为红色）。它们喜欢在林冠高处发出响亮甚至有些吵闹的叫声，有时宛若嘲笑。',
+        '灰树鹊最大的特点是“黑脸”加上“黄屁股”（尾下覆羽为黄色）。它们喜欢在林冠高处发出响亮甚至有些吵闹的叫声，有时宛若嘲笑。',
     },
   ],
   栗背短脚鹎: [
@@ -1945,11 +2237,11 @@ const QUESTION_BANK = {
       id: 'mountainBulbul-q1',
       type: 'appearance',
       question:
-        '一只体型较宽的鸟，它的头顶是白色的，身上是橄榄绿色的，喉部有纵向的褐色条纹，像戴了一顶白帽子。它是？',
+        '一只体型较宽的鸟，它的头顶是棕灰色的，身上是橄榄绿色的，喉部有纵向的褐色条纹，像戴了一顶白帽子。它是？',
       options: ['白头鹎', '领雀嘴鹎', '绿翅短脚鹎', '栗背短脚鹎'],
       answerIndex: 2,
       explanation:
-        '绿翅短脚鹎的头顶偏白/银灰色，身体披着橄榄绿，脖子下方有斑纹。它们通常在中高海拔的林间活动。作为短脚鹎，他们的叫声也很独特、响亮。',
+        '绿翅短脚鹎的头顶偏棕/银灰色，身体披着橄榄绿，脖子下方有斑纹。它们通常在中高海拔的林间活动。作为短脚鹎，他们的叫声也很独特、响亮。',
     },
   ],
   灰头鹀: [
@@ -2491,6 +2783,10 @@ export const additionalBirds = ADDITIONAL_BIRD_LIST.map(
     level,
     cartoonImg: cartoonImageOf(name),
     realImg: realImageOf(name),
+    forms: formsOf(name),
+    activity: activityOf(name),
+    residency: residencyOf(name),
+    ...(INTERNATIONAL_BIRD_NAMES[name] ?? {}),
     features: FEATURE_NOTES[name] ?? `${name}的识别要点与习性介绍即将补充，敬请期待。`,
     questions: QUESTION_BANK[name] ?? [],
   }),
