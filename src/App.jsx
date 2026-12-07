@@ -6,11 +6,6 @@ const ALL_BIRDS = allBirds
 const TOTAL_BIRDS = ALL_BIRDS.length
 const ALL_BIRD_IDS = new Set(ALL_BIRDS.map((bird) => bird.id))
 
-// 首页「视觉橱窗」精选鸟种（优先选已有实拍图的鸟）
-const HOME_SHOWCASE_BIRDS = ['红嘴蓝鹊', '普通翠鸟', '戴胜', '黄腹山雀', '大杜鹃']
-  .map((name) => ALL_BIRDS.find((bird) => bird.name === name))
-  .filter(Boolean)
-
 // 图鉴进度持久化：{ unlocked: string[], passedBeginner: boolean, passedAdvanced: boolean }
 const STORAGE_KEY = 'zhijiu.progress.v1'
 
@@ -515,6 +510,49 @@ function SwitchIcon({ className = '' }) {
   )
 }
 
+// 活动时间图标：内联 SVG，24×24 线描，缩小时不丢线
+function DayIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#FF9800"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="5" />
+      <line x1="12" y1="1" x2="12" y2="3" />
+      <line x1="12" y1="21" x2="12" y2="23" />
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+      <line x1="1" y1="12" x2="3" y2="12" />
+      <line x1="21" y1="12" x2="23" y2="12" />
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+    </svg>
+  )
+}
+
+function NightIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#3F51B5"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  )
+}
+
 function PhoneFrame({ children }) {
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#1f2421] sm:flex sm:items-center sm:justify-center sm:p-6">
@@ -558,6 +596,47 @@ function ScreenHeader({ title, subtitle, onBack, progress, total, action }) {
 }
 
 function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
+  // 首页「视觉橱窗」：组件挂载时从全量鸟类（需有实拍图）随机抽 5 只，刷新即重新洗牌
+  const [showcaseBirds, setShowcaseBirds] = useState([])
+  useEffect(() => {
+    const candidates = ALL_BIRDS.filter(
+      (bird) => bird.realImg && !bird.realImg.includes('placeholder'),
+    )
+    const shuffled = shuffle([...candidates])
+    setShowcaseBirds(shuffled.slice(0, 5))
+  }, [])
+
+  // 当前推荐（实心深绿）按钮：
+  // - 未过入门 → 入门
+  // - 过入门未过进阶 → 进阶
+  // - 进阶通过 → 大师
+  const recommendedLevelId = passedAdvanced
+    ? 'master'
+    : passedBeginner
+      ? 'advanced'
+      : 'beginner'
+
+  const unlockedBeginner = true
+  const unlockedAdvanced = passedBeginner
+  const unlockedMaster = passedAdvanced
+
+  // 按钮样式辅助：recommended 实心深绿；其他已解锁 浅绿底+深绿字边
+  function levelBtnClass(levelId, unlocked) {
+    if (levelId === recommendedLevelId) {
+      return 'bg-leaf-500 text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] active:bg-leaf-600'
+    }
+    if (unlocked) {
+      return 'border border-[#E6F0E8] bg-[#F0F7F3] text-[#2E7D32] active:bg-[#E6F0E8]'
+    }
+    return 'cursor-not-allowed border border-leaf-100 bg-leaf-50/50 text-ink-soft/60'
+  }
+
+  function levelPillClass(levelId) {
+    if (levelId === recommendedLevelId) {
+      return 'rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-medium text-white'
+    }
+    return 'rounded-full bg-leaf-100 px-2 py-0.5 text-[11px] font-medium text-leaf-700'
+  }
   return (
     <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-6 pt-8">
       <div className="flex flex-1 flex-col justify-center">
@@ -599,7 +678,7 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
           </p>
           <div className="hide-scrollbar -mx-6 mt-4 overflow-x-auto px-6 pb-2">
             <ul className="flex w-max gap-4">
-              {HOME_SHOWCASE_BIRDS.map((bird) => (
+              {showcaseBirds.map((bird) => (
                 <li key={bird.id} className="shrink-0">
                   <div className="flex h-52 w-40 flex-col overflow-hidden rounded-3xl border border-leaf-100 bg-white shadow-[0_14px_30px_-20px_rgba(31,61,42,0.65)]">
                     <BirdImage
@@ -623,7 +702,7 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
         <button
           type="button"
           onClick={() => onStartLevel('beginner')}
-          className="w-full rounded-2xl bg-leaf-500 px-6 py-3 text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
+          className={`w-full rounded-2xl px-6 py-3 text-[16px] font-medium transition-colors ${levelBtnClass('beginner', unlockedBeginner)}`}
         >
           开始挑战 · 入门
         </button>
@@ -631,16 +710,12 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
         <button
           type="button"
           onClick={() => onStartLevel('advanced')}
-          disabled={!passedBeginner}
-          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border px-4 py-3 text-[15px] font-medium transition-colors ${
-            passedBeginner
-              ? 'border-leaf-200 bg-gradient-to-r from-leaf-50 to-leaf-100/80 text-leaf-700 active:from-leaf-100 active:to-leaf-100'
-              : 'cursor-not-allowed border-leaf-100 bg-leaf-50/50 text-ink-soft/60'
-          }`}
+          disabled={!unlockedAdvanced}
+          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-4 py-3 text-[15px] font-medium transition-colors ${levelBtnClass('advanced', unlockedAdvanced)}`}
         >
           <span>进阶挑战</span>
-          {passedBeginner ? (
-            <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-leaf-700">
+          {unlockedAdvanced ? (
+            <span className={`shrink-0 ${levelPillClass('advanced')}`}>
               已解锁
             </span>
           ) : (
@@ -651,16 +726,12 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
         <button
           type="button"
           onClick={() => onStartLevel('master')}
-          disabled={!passedAdvanced}
-          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border px-4 py-3 text-[15px] font-medium transition-colors ${
-            passedAdvanced
-              ? 'border-leaf-200 bg-gradient-to-r from-leaf-50 to-leaf-100/80 text-leaf-700 active:from-leaf-100 active:to-leaf-100'
-              : 'cursor-not-allowed border-leaf-100 bg-leaf-50/50 text-ink-soft/60'
-          }`}
+          disabled={!unlockedMaster}
+          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-4 py-3 text-[15px] font-medium transition-colors ${levelBtnClass('master', unlockedMaster)}`}
         >
           <span>大师挑战</span>
-          {passedAdvanced ? (
-            <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-leaf-700">
+          {unlockedMaster ? (
+            <span className={`shrink-0 ${levelPillClass('master')}`}>
               已解锁
             </span>
           ) : (
@@ -1288,23 +1359,17 @@ function BirdModal({ bird, onClose }) {
         <div className="px-5 pb-5 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h3 className="min-w-0 text-[20px] font-semibold text-ink">{bird.name}</h3>
-            <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
+            <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
               {bird.activity?.includes('day') && (
-                <img
-                  src={assetUrl('/icon/day.svg')}
-                  alt="日行"
+                <DayIcon
+                  className="h-[20px] w-[20px]"
                   title="白天活动"
-                  aria-label="白天活动"
-                  className="h-[18px] w-[18px]"
                 />
               )}
               {bird.activity?.includes('night') && (
-                <img
-                  src={assetUrl('/icon/night.svg')}
-                  alt="夜行"
+                <NightIcon
+                  className="h-[20px] w-[20px]"
                   title="夜间活动"
-                  aria-label="夜间活动"
-                  className="h-[18px] w-[18px]"
                 />
               )}
               {bird.activity?.includes('crepuscular') && (
