@@ -146,6 +146,17 @@ function buildSessionQuestions(levelId, unlocked) {
   const isNewUser = unlocked.size === 0
   const beginners = ALL_BIRDS.filter((b) => b.level === '入门')
 
+  // 阶段顺序：beginner=0 < advanced=1 < master=2（用于判定"低阶段"补偿池）
+  const STAGE_ORDER = { beginner: 0, advanced: 1, master: 2 }
+  const currentStage = STAGE_ORDER[levelId] ?? 2
+  // 补偿池：所有低于当前阶段、且尚未解锁、且有题库的鸟
+  const compensationPool = shuffle(
+    Object.entries(quizBirdsByLevel)
+      .filter(([k]) => (STAGE_ORDER[k] ?? 0) < currentStage)
+      .flatMap(([, birds]) => birds)
+      .filter((bird) => !unlocked.has(bird.id)),
+  )
+
   // 自动生成图片题候选：有实拍图即可
   const hasRealImg = (b) => b.realImg && !b.realImg.includes('placeholder')
   const imageCandidates = levelBirds.filter(hasRealImg)
@@ -153,7 +164,7 @@ function buildSessionQuestions(levelId, unlocked) {
   const questionsOnly = levelBirds.filter((bird) => bird.questions.length > 0)
   if (questionsOnly.length === 0 && imageCandidates.length === 0) return []
 
-  const fresh = shuffle(questionsOnly.filter((bird) => !unlocked.has(bird.id)))
+  const coreFresh = shuffle(questionsOnly.filter((bird) => !unlocked.has(bird.id)))
   const reviewed = shuffle(questionsOnly.filter((bird) => unlocked.has(bird.id)))
 
   const picked = []
@@ -176,22 +187,52 @@ function buildSessionQuestions(levelId, unlocked) {
     }
   }
 
-  // 保底新鸟：每种未点亮的鸟随机抽 1 题（非新手模式下的新鸟仍走文字题）
-  for (const bird of fresh.slice(0, NEW_BIRD_QUOTA)) {
-    if (picked.length >= QUESTIONS_PER_LEVEL) break
-    // 非新手模式：有实拍图则 50% 概率替换成自动图片题
-    if (!isNewUser && hasRealImg(bird) && Math.random() < 0.5) {
-      push(generateImageQuestion(bird, levelId))
-    } else {
-      push(toQuestion(shuffle([...bird.questions])[0], bird))
+  // ---- 保底出新鸟（拆分核心池 / 补偿池） ----
+  // NEW_BIRD_QUOTA = 4：核心池抽 N-1=3 只，补偿池抽 1 只
+  // 补偿池空时，名额自动归还核心池
+  let coreQuota = NEW_BIRD_QUOTA - 1 // 3
+  let compQuota = 1
+  if (compensationPool.length === 0) {
+    coreQuota += compQuota
+    compQuota = 0
+  }
+
+  // 1. 补偿池：低阶段未解锁鸟（冲刺大师时顺手点亮入门/进阶漏掉的鸟）
+  if (!isNewUser && compQuota > 0) {
+    for (const bird of compensationPool
+      .filter((b) => !usedBirdNames.has(b.name))
+      .slice(0, compQuota)) {
+      if (picked.length >= QUESTIONS_PER_LEVEL) break
+      // 补偿池鸟优先走自带题库（若有），否则自动图片题兜底
+      if (bird.questions?.length > 0 && Math.random() < 0.5) {
+        push(toQuestion(shuffle([...bird.questions])[0], bird))
+      } else if (hasRealImg(bird)) {
+        push(generateImageQuestion(bird, levelId))
+      } else if (bird.questions?.length > 0) {
+        push(toQuestion(shuffle([...bird.questions])[0], bird))
+      }
     }
   }
 
-  // 复习：已点亮鸟优先，其次用未点亮鸟的剩余题目兜底
+  // 2. 核心池：当前阶段未解锁鸟（主力）
+  if (!isNewUser) {
+    for (const bird of coreFresh
+      .filter((b) => !usedBirdNames.has(b.name))
+      .slice(0, coreQuota)) {
+      if (picked.length >= QUESTIONS_PER_LEVEL) break
+      // 有实拍图则 50% 概率替换成自动图片题
+      if (hasRealImg(bird) && Math.random() < 0.5) {
+        push(generateImageQuestion(bird, levelId))
+      } else {
+        push(toQuestion(shuffle([...bird.questions])[0], bird))
+      }
+    }
+  }
+
+  // 复习：已点亮鸟优先，其次用核心池剩余未解锁鸟兜底
   const fillFrom = (list) => {
     for (const q of shuffle(list)) {
       if (picked.length >= QUESTIONS_PER_LEVEL) return
-      // 非新手模式：有实拍图则 50% 概率替换成自动图片题
       const bird = levelBirds.find((b) => b.id === q.birdId)
       if (!isNewUser && bird && hasRealImg(bird) && Math.random() < 0.5) {
         push(generateImageQuestion(bird, levelId))
@@ -201,7 +242,7 @@ function buildSessionQuestions(levelId, unlocked) {
     }
   }
   fillFrom(reviewed.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
-  fillFrom(fresh.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
+  fillFrom(coreFresh.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
 
   // 仍有空位：用自动图片题兜底
   while (picked.length < QUESTIONS_PER_LEVEL && imageCandidates.length >= 4) {
