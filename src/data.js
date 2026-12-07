@@ -567,113 +567,52 @@ const slugOf = (name) => BIRD_SLUG[name] ?? name
 const realImageOf = (name) => `/images/${slugOf(name)}.webp`
 const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.webp`
 
-// 多形态配置：依次为雌性、亚成鸟、非繁殖羽；未配置的鸟保持空 forms。
-const FORM_FLAGS = {
-  普通翠鸟: [true, false, false],
-  戴胜: [false, true, false],
-  鹊鸲: [true, false, false],
-  环颈雉: [true, false, false],
-  绿头鸭: [true, false, true],
-  鸳鸯: [true, false, false],
-  小鸊鷉: [false, false, true],
-  白鹭: [false, false, true],
-  大白鹭: [false, false, true],
-  中白鹭: [false, false, true],
-  普通鸬鹚: [false, false, true],
-  斑嘴鸭: [true, false, false],
-  赤麻鸭: [true, false, false],
-  普通秋沙鸭: [true, false, false],
-  红嘴鸥: [false, true, false],
-  西伯利亚银鸥: [false, true, false],
-  北红尾鸲: [true, false, false],
-  大斑啄木鸟: [true, false, false],
-  乌灰鸫: [true, false, false],
-  灰背鸫: [true, false, false],
-  白腹鸫: [true, false, false],
-  斑鸫: [true, false, false],
-  红胁蓝尾鸲: [true, false, false],
-  白腹蓝鹟: [true, false, false],
-  鸲姬鹟: [true, false, false],
-  白鹇: [true, false, false],
-  黄喉鹀: [true, false, false],
-  灰头鹀: [true, false, false],
-  红隼: [true, false, false],
-  黑翅鸢: [false, true, false],
-  凤头鹰: [false, true, false],
-  普通鵟: [false, true, false],
-  斑头鸺鹠: [false, true, false],
-  领角鸮: [false, true, false],
-  短耳鸮: [false, true, false],
+// 多形态显式配置：仅为本地已有的形态图片录入。
+// suffix 为空字符串时使用默认主图 realImg。未配置的鸟 forms 为空数组。
+const FORM_CONFIG = {
+  鸳鸯: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  绿头鸭: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  普通秋沙鸭: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  赤麻鸭: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  环颈雉: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  白鹇: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  普通翠鸟: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  鹊鸲: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  北红尾鸲: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  红胁蓝尾鸲: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  红尾水鸲: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  乌灰鸫: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  灰背鸫: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  白腹鸫: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  鸲姬鹟: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  灰头鹀: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  黄喉鹀: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  白眉鹀: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  大斑啄木鸟: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  红隼: [{ label: '雄鸟', suffix: '' }, { label: '雌鸟', suffix: '_f' }],
+  西伯利亚银鸥: [{ label: '成鸟', suffix: '' }, { label: '亚成鸟', suffix: '_j' }],
+  红嘴鸥: [{ label: '成鸟', suffix: '' }, { label: '亚成鸟', suffix: '_j' }],
+  黑翅鸢: [{ label: '成鸟', suffix: '' }, { label: '亚成鸟', suffix: '_j' }],
+  小鸊鷉: [{ label: '繁殖羽', suffix: '' }, { label: '非繁殖羽', suffix: '_nb' }],
+  普通鸬鹚: [{ label: '繁殖羽', suffix: '' }, { label: '非繁殖羽', suffix: '_nb' }],
+  白腹蓝鹟: [
+    { label: '雄鸟', suffix: '' },
+    { label: '雌鸟', suffix: '_f' },
+    { label: '雄鸟第一年冬羽', suffix: '_m_1w' },
+  ],
 }
 
-const FORM_DESCRIPTIONS = {
-  普通翠鸟: { female: '雌鸟下嘴基为红色，雄鸟嘴全黑。' },
-  戴胜: { juvenile: '亚成鸟羽色较成鸟暗淡。' },
-  鹊鸲: { female: '雌鸟偏灰褐色，雄鸟以黑白羽色为主。' },
-  环颈雉: { female: '雌雄差异极大，雌鸟整体呈隐蔽的褐色斑驳羽色。' },
-  绿头鸭: { nonBreeding: '雄鸟非繁殖羽较暗淡，外观更接近雌鸟。' },
-  小鸊鷉: { nonBreeding: '非繁殖羽明显较暗淡，可与繁殖羽对比观察。' },
-  白鹭: { nonBreeding: '繁殖期有长饰羽，非繁殖羽饰羽减少或消失。' },
-  大白鹭: { nonBreeding: '繁殖期有长饰羽，非繁殖羽饰羽减少或消失。' },
-  中白鹭: { nonBreeding: '繁殖期有长饰羽，非繁殖羽饰羽减少或消失。' },
-  普通鸬鹚: { nonBreeding: '繁殖期头颈部有白丝状羽，非繁殖羽较不明显。' },
-  斑嘴鸭: { female: '雌雄相似度较高，可对比翼镜等细节。' },
-  红嘴鸥: { juvenile: '亚成鸟常呈褐色斑驳状，与成鸟羽色不同。' },
-  西伯利亚银鸥: { juvenile: '亚成鸟常呈褐色斑驳状，与成鸟羽色不同。' },
-  大斑啄木鸟: { female: '雄鸟枕部有红斑，雌鸟无此红斑。' },
-  白鹇: { female: '雌雄差异极大，可对比体型、羽色与尾羽。' },
-  黑翅鸢: { juvenile: '亚成鸟胸腹部常有纵纹，与成鸟不同。' },
-  凤头鹰: { juvenile: '亚成鸟与成鸟的斑纹差异明显。' },
-  普通鵟: { juvenile: '亚成鸟与成鸟的斑纹差异明显。' },
+// 根据 FORM_CONFIG 生成 forms 数组；未配置返回空数组。
+function formsOf(name) {
+  const config = FORM_CONFIG[name]
+  if (!config?.length) return []
+  const slug = slugOf(name)
+  return config.map(({ label, suffix }) => ({
+    label,
+    imageUrl: suffix ? `/images/${slug}${suffix}.webp` : realImageOf(name),
+    desc: `${label}形态`,
+  }))
 }
-
-// 生成多形态 Mock 数据。默认主图始终使用原 realImg，其他形态按 slug 与后缀拼接。
-export function generateFormsData(
-  birdName,
-  hasFemale = false,
-  hasJuvenile = false,
-  hasNonBreeding = false,
-) {
-  if (!hasFemale && !hasJuvenile && !hasNonBreeding) return []
-
-  const slug = slugOf(birdName)
-  const descriptions = FORM_DESCRIPTIONS[birdName] ?? {}
-  const defaultLabel = hasFemale ? '雄鸟' : hasNonBreeding ? '繁殖羽' : '成鸟'
-  const forms = [
-    {
-      label: defaultLabel,
-      imageUrl: realImageOf(birdName),
-      desc: descriptions.default ?? `默认主图，展示${defaultLabel}形态。`,
-    },
-  ]
-
-  if (hasFemale) {
-    forms.push({
-      label: '雌鸟',
-      imageUrl: `/images/${slug}_f.webp`,
-      desc: descriptions.female ?? '雌鸟形态，可与默认主图对比观察。',
-    })
-  }
-  if (hasJuvenile) {
-    forms.push({
-      label: '亚成鸟',
-      imageUrl: `/images/${slug}_j.webp`,
-      desc: descriptions.juvenile ?? '亚成鸟形态，羽色和斑纹可能与成鸟不同。',
-    })
-  }
-  if (hasNonBreeding) {
-    const maleNonBreeding = hasFemale
-    forms.push({
-      label: maleNonBreeding ? '雄鸟非繁殖羽' : '非繁殖羽',
-      imageUrl: `/images/${slug}_${maleNonBreeding ? 'm_nb' : 'nb'}.webp`,
-      desc: descriptions.nonBreeding ?? '非繁殖羽形态，可与默认主图对比观察。',
-    })
-  }
-
-  return forms
-}
-
-const formsOf = (name) => generateFormsData(name, ...(FORM_FLAGS[name] ?? []))
 
 // 活动时间与居留状态 Mock 数据；未列出的鸟默认白天活动、留鸟。
 const ACTIVITY_BY_BIRD = {
@@ -682,7 +621,8 @@ const ACTIVITY_BY_BIRD = {
   斑头鸺鹠: ['night'],
   领角鸮: ['night'],
   短耳鸮: ['day', 'night'],
-  四声杜鹃: ['day', 'night']
+  四声杜鹃: ['day', 'night'],
+  大杜鹃: ['day', 'night']
 }
 
 const RESIDENCY_BY_BIRD = {

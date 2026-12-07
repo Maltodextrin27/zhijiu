@@ -285,13 +285,23 @@ function BirdImage({
   className = '',
   fetchPriority,
   loading = 'lazy',
+  formImageUrl,
 }) {
-  const ordered =
-    prefer === 'real'
-      ? [bird?.realImg, bird?.cartoonImg]
-      : [bird?.cartoonImg, bird?.realImg]
+  let ordered
+  if (formImageUrl) {
+    // 形态切换覆盖：实拍模式直接用形态实拍图；手绘模式优先形态卡通风，找不到再回退实拍
+    const cartoonUrl = formImageUrl.replace('.webp', '_cartoon.webp')
+    ordered = prefer === 'cartoon' ? [cartoonUrl, formImageUrl] : [formImageUrl]
+  } else {
+    ordered =
+      prefer === 'real'
+        ? [bird?.realImg, bird?.cartoonImg]
+        : [bird?.cartoonImg, bird?.realImg]
+  }
   const candidates = ordered.filter(Boolean)
-  const chainKey = `${bird?.name ?? ''}|${prefer}`
+  const chainKey = formImageUrl
+    ? `${bird?.name ?? ''}|${prefer}|form:${formImageUrl}`
+    : `${bird?.name ?? ''}|${prefer}`
   // candidate：当前在回退链中的下标；retry：当前候选已重试次数；ts：重试时的时间戳（用于绕过缓存）
   const [progress, setProgress] = useState({
     key: chainKey,
@@ -1196,6 +1206,14 @@ function BirdModal({ bird, onClose }) {
   const [activeFormIndex, setActiveFormIndex] = useState(0)
   const [isClosing, setIsClosing] = useState(false)
 
+  // 换鸟时重置到默认形态
+  useEffect(() => {
+    setActiveFormIndex(0)
+  }, [bird.id])
+
+  const currentForm = bird.forms?.[activeFormIndex]
+  const formLabel = currentForm?.label ?? ''
+  const formImageUrl = currentForm?.imageUrl
   const label = mode === 'cartoon' ? '手绘图' : '实拍图'
   const handleClose = () => {
     if (isClosing) return
@@ -1247,10 +1265,11 @@ function BirdModal({ bird, onClose }) {
 
         <div className="relative aspect-square w-full overflow-hidden bg-white [border-radius:16px_16px_0_0]">
           <BirdImage
-            key={`${bird.id}-${mode}`}
+            key={`${bird.id}-${mode}-${activeFormIndex}`}
             bird={bird}
             prefer={mode}
-            alt={`${bird.name} — ${label}`}
+            formImageUrl={formImageUrl}
+            alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
             className="h-full w-full animate-fade-in bg-white [border-radius:16px_16px_0_0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:[border-radius:16px_16px_0_0] [&_img]:object-cover"
           />
 
@@ -1271,14 +1290,22 @@ function BirdModal({ bird, onClose }) {
             <h3 className="min-w-0 text-[20px] font-semibold text-ink">{bird.name}</h3>
             <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
               {bird.activity?.includes('day') && (
-                <span className="text-[14px] leading-none" title="白天活动" aria-label="白天活动">
-                  ☀️
-                </span>
+                <img
+                  src={assetUrl('/icon/day.svg')}
+                  alt="日行"
+                  title="白天活动"
+                  aria-label="白天活动"
+                  className="h-[18px] w-[18px]"
+                />
               )}
               {bird.activity?.includes('night') && (
-                <span className="text-[14px] leading-none" title="夜间活动" aria-label="夜间活动">
-                  🌙
-                </span>
+                <img
+                  src={assetUrl('/icon/night.svg')}
+                  alt="夜行"
+                  title="夜间活动"
+                  aria-label="夜间活动"
+                  className="h-[18px] w-[18px]"
+                />
               )}
               {bird.activity?.includes('crepuscular') && (
                 <span className="text-[14px] leading-none" title="晨昏活动" aria-label="晨昏活动">
