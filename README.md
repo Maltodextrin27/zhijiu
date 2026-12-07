@@ -1,16 +1,32 @@
-# React + Vite
+# 知啾
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+三分钟认识身边的鸟。一个杭州常见鸟类的答题练习和图鉴，共 119 种。
 
-Currently, two official plugins are available:
+线上页面：<https://maltodextrin27.github.io/zhijiu/>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 关于
 
-## React Compiler
+每局随机 10 题。答对的鸟会在「我的图鉴」里点亮。入门答对 5 题解锁进阶，进阶答对 5 题解锁大师。进度写在浏览器本地，不上传。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+图鉴按栖息地分成四类：城市林地、水边湿地、林地山野、猛禽夜行。卡片可以在手绘图和实拍图之间切换；部分鸟还有雌雄或幼鸟等形态。
 
-## Expanding the Oxlint configuration
+## 本地运行
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```bash
+npm install
+npm run dev
+```
+
+构建 GitHub Pages 版本：
+
+```bash
+npm run build:github
+```
+
+推送到 `main` 后，GitHub Actions 会把构建结果发布到 GitHub Pages。站点路径前缀是 `/zhijiu/`。
+
+## 目录
+
+- `src/App.jsx`：页面、答题和图鉴
+- `src/data.js`：鸟种、题库和图片路径
+- `public/images`：手绘与实拍，WebP，文件名用拼音

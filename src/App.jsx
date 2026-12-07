@@ -636,7 +636,13 @@ function ScreenHeader({ title, subtitle, onBack, progress, total, action }) {
   )
 }
 
-function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
+function HomePage({
+  onStartLevel,
+  onOpenDex,
+  onOpenAbout,
+  passedBeginner,
+  passedAdvanced,
+}) {
   // 首页「视觉橱窗」：组件挂载时从全量鸟类（需有实拍图）随机抽 5 只，刷新即重新洗牌
   const [showcaseBirds, setShowcaseBirds] = useState([])
   useEffect(() => {
@@ -789,9 +795,86 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
         </button>
       </div>
 
-      <p className="mt-4 shrink-0 text-center text-[12px] text-ink-soft/70">
-        知啾 · 鸟类识别入门 Demo
-      </p>
+      <button
+        type="button"
+        onClick={onOpenAbout}
+        className="mt-4 shrink-0 text-center text-[12px] text-ink-soft/70 transition-colors active:text-ink"
+      >
+        关于知啾
+      </button>
+    </div>
+  )
+}
+
+function AboutPage({ onBack }) {
+  return (
+    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden">
+      <header className="sticky top-0 z-10 shrink-0 border-b border-leaf-100 bg-white/95 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="返回"
+            className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink transition-colors active:bg-leaf-50"
+          >
+            <ArrowLeftIcon className="h-5 w-5" />
+          </button>
+          <h2 className="text-[16px] font-semibold text-ink">关于知啾</h2>
+        </div>
+      </header>
+
+      <div className="px-6 pb-10 pt-6">
+        <p className="text-[15px] leading-[1.75] text-ink">
+          知啾是一个认识杭州常见鸟的小练习。每局 {QUESTIONS_PER_LEVEL} 题，答对就能在图鉴里点亮那一种。
+        </p>
+
+        <section className="mt-7">
+          <h3 className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+            怎么玩
+          </h3>
+          <div className="mt-3 flex flex-col gap-2.5 text-[14px] leading-[1.7] text-ink">
+            <p>从入门开始。答对 {PASS_THRESHOLD} 题进入下一关。</p>
+            <p>进阶和大师需要先通过前一关。</p>
+            <p>没点亮的鸟会优先出现，点亮过的还会再遇到，用来复习。</p>
+            <p>图鉴里点开已点亮的卡片，可以在手绘图和实拍图之间切换。</p>
+          </div>
+        </section>
+
+        <section className="mt-7">
+          <h3 className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+            图鉴里有什么
+          </h3>
+          <p className="mt-3 text-[14px] leading-[1.75] text-ink">
+            共 {TOTAL_BIRDS} 种，分成城市林地、水边湿地、林地山野、猛禽夜行。每种鸟标了入门、进阶或大师，和答题关卡用的是同一套难度。
+          </p>
+        </section>
+
+        <section className="mt-7">
+          <h3 className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+            进度存在哪里
+          </h3>
+          <p className="mt-3 text-[14px] leading-[1.75] text-ink">
+            点亮记录和通关记录只保存在这台设备的浏览器里，不会上传。换浏览器或清空网站数据后会消失。图鉴页右上角可以重置。
+          </p>
+        </section>
+
+        <section className="mt-7">
+          <h3 className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+            这个仓库
+          </h3>
+          <p className="mt-3 text-[14px] leading-[1.75] text-ink">
+            页面部署在 GitHub Pages。鸟种数据、题目和图片都在这个仓库里。
+          </p>
+          <a
+            href="https://github.com/Maltodextrin27/zhijiu"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 inline-flex rounded-full border border-leaf-200 bg-white px-4 py-2 text-[13px] font-medium text-leaf-700 transition-colors active:bg-leaf-50"
+          >
+            在 GitHub 上查看
+          </a>
+        </section>
+      </div>
     </div>
   )
 }
@@ -1657,6 +1740,7 @@ export default function App() {
         <HomePage
           onStartLevel={startLevel}
           onOpenDex={() => setPage('dex')}
+          onOpenAbout={() => setPage('about')}
           passedBeginner={passedBeginner}
           passedAdvanced={passedAdvanced}
         />
@@ -1694,6 +1778,7 @@ export default function App() {
           onReset={resetProgress}
         />
       )}
+      {page === 'about' && <AboutPage onBack={() => setPage('home')} />}
 
       {levelNotice && (
         <div className="pointer-events-none absolute inset-x-0 bottom-8 z-50 flex justify-center px-6">
