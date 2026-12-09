@@ -661,25 +661,25 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
   const unlockedAdvanced = passedBeginner
   const unlockedMaster = passedAdvanced
 
-  // 按钮样式辅助：recommended 实心深绿；其他已解锁 浅绿底+深绿字边
+  // 按钮样式辅助：recommended 深绿实心；其他已解锁 白底描边；未解锁 浅灰底
   function levelBtnClass(levelId, unlocked) {
     if (levelId === recommendedLevelId) {
-      return 'bg-leaf-500 text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] active:bg-leaf-600'
+      return 'border border-leaf-700 bg-leaf-700 text-white hover:bg-leaf-600 active:bg-leaf-600'
     }
     if (unlocked) {
-      return 'border border-[#E6F0E8] bg-[#F0F7F3] text-[#2E7D32] active:bg-[#E6F0E8]'
+      return 'border border-line bg-white text-ink hover:bg-surface-muted active:bg-surface-muted'
     }
-    return 'cursor-not-allowed border border-leaf-100 bg-leaf-50/50 text-ink-soft/60'
+    return 'cursor-not-allowed border border-line bg-surface-muted text-fg-subtle'
   }
 
   function levelPillClass(levelId) {
     if (levelId === recommendedLevelId) {
-      return 'rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-medium text-white'
+      return 'rounded-full bg-white/20 px-2 py-0.5 text-[12px] font-medium text-white'
     }
-    return 'rounded-full bg-leaf-100 px-2 py-0.5 text-[11px] font-medium text-leaf-700'
+    return 'rounded-full bg-leaf-50 px-2 py-0.5 text-[12px] font-medium text-leaf-700'
   }
   return (
-    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-6 pt-8">
+    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-8 pt-8">
       <div className="flex flex-1 flex-col justify-center">
         <div className="relative shrink-0">
           <div
@@ -692,43 +692,43 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
           />
 
           <div className="relative">
-            <div className="flex items-center gap-2.5 text-leaf-600">
+            <div className="flex items-center gap-2 text-leaf-600">
               <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-leaf-100">
                 <BirdIcon className="h-5 w-5" />
               </span>
-              <span className="text-[13px] font-medium tracking-[0.08em] text-ink-soft">
+              <span className="text-[13px] font-medium text-ink-soft">
                 杭州常见鸟类
               </span>
             </div>
 
-            <h1 className="mt-6 text-[52px] font-semibold leading-[1.15] tracking-[0.06em] text-ink">
+            <h1 className="mt-6 text-[44px] font-semibold leading-[1.15] tracking-normal text-ink">
               知啾
             </h1>
-            <p className="mt-3 text-[17px] leading-[1.6] text-ink-soft">
+            <p className="mt-3 text-[16px] leading-[1.6] text-ink-soft">
               三分钟认识身边的鸟
             </p>
-            <p className="mt-2 text-[13px] leading-[1.6] text-ink-soft/80">
+            <p className="mt-2 text-[13px] leading-[1.6] text-fg-muted">
               共 {TOTAL_BIRDS} 种鸟类 · 每局随机 {QUESTIONS_PER_LEVEL} 题
             </p>
           </div>
         </div>
 
-        <section className="relative mt-8 shrink-0">
-          <p className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+        <section className="relative mt-6 shrink-0">
+          <p className="text-[13px] font-medium text-ink-soft">
             看看身边的邻居
           </p>
           <div className="hide-scrollbar -mx-6 mt-4 overflow-x-auto px-6 pb-2">
             <ul className="flex w-max gap-4">
               {showcaseBirds.map((bird) => (
                 <li key={bird.id} className="shrink-0">
-                  <div className="flex h-52 w-40 flex-col overflow-hidden rounded-3xl border border-leaf-100 bg-white shadow-[0_14px_30px_-20px_rgba(31,61,42,0.65)]">
+                  <div className="flex h-52 w-40 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-resting">
                     <BirdImage
                       bird={bird}
                       prefer="real"
                       alt={bird.name}
                       className="aspect-square w-full object-cover"
                     />
-                    <p className="flex flex-1 items-center justify-center px-2 text-[14px] font-medium text-ink">
+                    <p className="flex flex-1 items-center justify-center px-3 text-[13px] font-medium text-ink">
                       {bird.name}
                     </p>
                   </div>
@@ -739,11 +739,11 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
         </section>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-2.5 pt-6">
+      <div className="flex shrink-0 flex-col gap-3 pt-6">
         <button
           type="button"
           onClick={() => onStartLevel('beginner')}
-          className={`w-full rounded-2xl px-6 py-3 text-[16px] font-medium transition-colors ${levelBtnClass('beginner', unlockedBeginner)}`}
+          className={`h-12 w-full rounded-xl px-6 text-[16px] font-medium transition-colors ${levelBtnClass('beginner', unlockedBeginner)}`}
         >
           开始挑战 · 入门
         </button>
@@ -752,7 +752,7 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
           type="button"
           onClick={() => onStartLevel('advanced')}
           disabled={!unlockedAdvanced}
-          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-4 py-3 text-[15px] font-medium transition-colors ${levelBtnClass('advanced', unlockedAdvanced)}`}
+          className={`flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-medium transition-colors ${levelBtnClass('advanced', unlockedAdvanced)}`}
         >
           <span>进阶挑战</span>
           {unlockedAdvanced ? (
@@ -768,7 +768,7 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
           type="button"
           onClick={() => onStartLevel('master')}
           disabled={!unlockedMaster}
-          className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-4 py-3 text-[15px] font-medium transition-colors ${levelBtnClass('master', unlockedMaster)}`}
+          className={`flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-medium transition-colors ${levelBtnClass('master', unlockedMaster)}`}
         >
           <span>大师挑战</span>
           {unlockedMaster ? (
@@ -783,13 +783,13 @@ function HomePage({ onStartLevel, onOpenDex, passedBeginner, passedAdvanced }) {
         <button
           type="button"
           onClick={onOpenDex}
-          className="w-full rounded-2xl border border-leaf-100 bg-white/50 px-6 py-3 text-[14px] font-medium text-ink-soft transition-colors active:bg-leaf-50"
+          className="mx-auto rounded-lg px-4 py-2 text-[13px] font-medium text-ink-soft transition-colors hover:text-ink active:bg-surface-muted"
         >
           我的图鉴
         </button>
       </div>
 
-      <p className="mt-4 shrink-0 text-center text-[12px] text-ink-soft/70">
+      <p className="mt-4 shrink-0 text-center text-[12px] text-fg-muted">
         知啾 · 鸟类识别入门 Demo
       </p>
     </div>
@@ -1305,12 +1305,12 @@ function DexPage({ onBack, unlocked, onReset }) {
 }
 
 const RESIDENCY_STYLES = {
-  留鸟: 'bg-green-100 text-green-800',
-  冬候鸟: 'bg-sky-100 text-sky-800',
-  夏候鸟: 'bg-amber-100 text-amber-800',
-  旅鸟: 'bg-violet-100 text-violet-800',
-  迷鸟: 'bg-rose-100 text-rose-800',
-  '夏候鸟/旅鸟': 'bg-amber-100 text-amber-800',
+  留鸟: 'bg-success-subtle text-success',
+  冬候鸟: 'bg-accent-subtle text-accent',
+  夏候鸟: 'bg-attention-subtle text-attention',
+  旅鸟: 'bg-done-subtle text-done',
+  迷鸟: 'bg-danger-subtle text-danger',
+  '夏候鸟/旅鸟': 'bg-attention-subtle text-attention',
 }
 
 function BirdModal({ bird, onClose }) {
@@ -1330,7 +1330,7 @@ function BirdModal({ bird, onClose }) {
   const handleClose = () => {
     if (isClosing) return
     setIsClosing(true)
-    setTimeout(onClose, 180)
+    setTimeout(onClose, 200)
   }
 
   return (
@@ -1343,20 +1343,22 @@ function BirdModal({ bird, onClose }) {
         type="button"
         aria-label="关闭弹窗"
         onClick={handleClose}
-        className="absolute inset-0 bg-black/45"
+        className="absolute inset-0 bg-[#1f2328]/50 backdrop-blur-[2px]"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`${bird.name}详情`}
-        className={`animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-[16px] border-0 bg-white transition-all duration-200 ${
+        className={`animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_24px_-8px_rgba(31,35,40,0.18),0_2px_8px_rgba(31,35,40,0.06)] transition-all duration-200 ${
           isClosing ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
         }`}
       >
-        <div className="overflow-hidden rounded-[16px] border-0 bg-white shadow-[0_24px_60px_-16px_rgba(0,0,0,0.5)]">
         {bird.forms?.length > 1 && (
-          <div className="flex flex-wrap justify-center gap-2 border-b border-leaf-50 bg-white/95 px-5 py-3" aria-label="形态切换">
+          <div
+            className="flex flex-wrap justify-center gap-2 border-b border-line bg-white px-4 py-3 pr-12"
+            aria-label="形态切换"
+          >
             {bird.forms.map((form, index) => (
               <button
                 key={`${form.label}-${form.imageUrl}`}
@@ -1365,8 +1367,8 @@ function BirdModal({ bird, onClose }) {
                 onClick={() => setActiveFormIndex(index)}
                 className={`rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
                   activeFormIndex === index
-                    ? 'border-[#2e7d32] bg-[#2e7d32] text-white'
-                    : 'border-gray-300 bg-white text-gray-600'
+                    ? 'border-leaf-700 bg-leaf-700 text-white'
+                    : 'border-line bg-white text-ink-soft hover:bg-surface-muted active:bg-surface-muted'
                 }`}
               >
                 {form.label}
@@ -1375,14 +1377,14 @@ function BirdModal({ bird, onClose }) {
           </div>
         )}
 
-        <div className="relative aspect-square w-full overflow-hidden bg-white [border-radius:16px_16px_0_0]">
+        <div className="relative aspect-square w-full overflow-hidden bg-white">
           <BirdImage
             key={`${bird.id}-${mode}-${activeFormIndex}`}
             bird={bird}
             prefer={mode}
             formImageUrl={formImageUrl}
             alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
-            className="h-full w-full animate-fade-in bg-white [border-radius:16px_16px_0_0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:[border-radius:16px_16px_0_0] [&_img]:object-cover"
+            className="h-full w-full animate-fade-in bg-white object-cover"
           />
 
           <button
@@ -1390,7 +1392,7 @@ function BirdModal({ bird, onClose }) {
             onClick={() =>
               setMode((prev) => (prev === 'cartoon' ? 'real' : 'cartoon'))
             }
-            className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-md transition-colors active:bg-white"
+            className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-white/70 bg-white/90 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-none backdrop-blur-sm transition-colors hover:bg-white active:bg-white"
           >
             <SwitchIcon className="h-3.5 w-3.5" />
             切换为{mode === 'real' ? '手绘图' : '实拍图'}
@@ -1399,7 +1401,9 @@ function BirdModal({ bird, onClose }) {
 
         <div className="px-5 pb-5 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <h3 className="min-w-0 text-[20px] font-semibold text-ink">{bird.name}</h3>
+            <h3 className="min-w-0 text-[20px] font-semibold leading-[1.3] text-ink">
+              {bird.name}
+            </h3>
             <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
               {bird.activity?.includes('day') && (
                 <DayIcon
@@ -1420,7 +1424,7 @@ function BirdModal({ bird, onClose }) {
               )}
               <span
                 className={`rounded-full px-2.5 py-1 text-[12px] font-medium leading-none ${
-                  RESIDENCY_STYLES[bird.residency] ?? 'bg-gray-100 text-gray-700'
+                  RESIDENCY_STYLES[bird.residency] ?? 'bg-surface-muted text-ink-soft'
                 }`}
               >
                 {bird.residency}
@@ -1428,7 +1432,7 @@ function BirdModal({ bird, onClose }) {
             </div>
           </div>
           {(bird.englishName || bird.scientificName) && (
-            <div className="mt-1 space-y-0.5 text-[13px] leading-[1.4] text-[#666666]">
+            <div className="mt-1 space-y-0.5 text-[12px] leading-[1.5] text-ink-soft">
               {bird.englishName && <p>{bird.englishName}</p>}
               {bird.scientificName && (
                 <p>
@@ -1437,17 +1441,18 @@ function BirdModal({ bird, onClose }) {
               )}
             </div>
           )}
-          <p className="mt-1.5 text-[14px] leading-[1.7] text-ink-soft">
+          <div className="mt-3 h-px bg-line" />
+          <p className="mt-3 text-[12px] font-medium text-ink-soft">识别特征</p>
+          <p className="mt-1.5 text-[14px] leading-[1.6] text-ink-soft">
             {bird.features}
           </p>
-        </div>
         </div>
 
         <button
           type="button"
           onClick={handleClose}
           aria-label="关闭"
-          className="absolute right-3 top-3 z-50 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-[0_2px_4px_rgba(0,0,0,0.1)] transition-colors active:bg-white"
+          className="absolute right-3 top-3 z-50 flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white/95 text-ink-soft shadow-none backdrop-blur-sm transition-colors hover:text-ink active:bg-white"
         >
           <CloseIcon className="h-4 w-4" />
         </button>

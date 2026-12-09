@@ -6,6 +6,21 @@
 
   --color-ink: #2b3a32;
   --color-ink-soft: #6b7a72;
+  --color-surface-muted: #f6f8fa;
+  --color-line: #d1d9e0;
+  --color-fg-muted: #59636e;
+  --color-fg-subtle: #8c959f;
+
+  --color-accent: #0969da;
+  --color-accent-subtle: #ddf4ff;
+  --color-success: #1a7f37;
+  --color-success-subtle: #dafbe1;
+  --color-attention: #9a6700;
+  --color-attention-subtle: #fff8c5;
+  --color-danger: #d1242f;
+  --color-danger-subtle: #ffebe9;
+  --color-done: #8250df;
+  --color-done-subtle: #fbefff;
 
   --color-leaf-50: #f4faf6;
   --color-leaf-100: #e9f4ed;
@@ -15,6 +30,8 @@
   --color-leaf-500: #5f9e74;
   --color-leaf-600: #4b8a61;
   --color-leaf-700: #3b6f4e;
+
+  --shadow-resting: 0 1px 2px rgba(31, 35, 40, 0.06);
 
   --animate-fade-in: fade-in 0.25s ease-out;
 
@@ -48,6 +65,12 @@
   button {
     font-family: inherit;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--color-leaf-700);
+    outline-offset: 2px;
   }
 
   #root {
