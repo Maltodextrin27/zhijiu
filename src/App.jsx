@@ -322,6 +322,7 @@ function BirdImage({
   fetchPriority,
   loading = 'lazy',
   formImageUrl,
+  fit = 'cover',
 }) {
   let ordered
   if (formImageUrl) {
@@ -427,12 +428,13 @@ function BirdImage({
 
   const failureCard = (
     <div
-      className={`flex flex-col items-center justify-center gap-1 bg-gray-100 px-2 text-center text-gray-400 ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 px-2 text-center ${className}`}
+      style={{ backgroundColor: '#eef5f1' }}
     >
-      <span aria-hidden="true" className="text-[20px] leading-none opacity-60">
-        ⚠️
+      <BirdIcon className="h-10 w-10 text-leaf-500/40" />
+      <span className="text-[10px] leading-[1.5] text-leaf-700/45">
+        图片暂不可用
       </span>
-      <span className="text-[11px] leading-[1.4]">网络较慢，图片加载失败</span>
     </div>
   )
 
@@ -449,7 +451,7 @@ function BirdImage({
   return (
     <div ref={wrapRef} className={`relative overflow-hidden ${className}`}>
       {/* 骨架屏：图片未加载完成前占据空间，防止页面塌陷 */}
-      {!loaded && <div className="absolute inset-0 animate-pulse bg-gray-200" />}
+      {!loaded && <div className="absolute inset-0 animate-pulse bg-[#e8f0ec]" />}
 
       <img
         key={srcKey}
@@ -458,7 +460,7 @@ function BirdImage({
         loading={loading}
         decoding="async"
         fetchPriority={fetchPriority}
-        className={`h-full w-full object-cover transition-opacity duration-500 ${
+        className={`h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-500 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
         onLoad={handleLoad}
@@ -467,11 +469,14 @@ function BirdImage({
 
       {/* 超时兜底：图片仍未加载完成时给出可读提示 */}
       {timedOut && !loaded && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gray-100/95 px-2 text-center text-gray-400">
-          <span aria-hidden="true" className="text-[20px] leading-none opacity-60">
-            ⚠️
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-2 text-center"
+          style={{ backgroundColor: 'rgba(238,245,241,0.95)' }}
+        >
+          <BirdIcon className="h-10 w-10 text-leaf-500/40" />
+          <span className="text-[10px] leading-[1.5] text-leaf-700/45">
+            图片暂不可用
           </span>
-          <span className="text-[11px] leading-[1.4]">网络较慢，图片加载失败</span>
         </div>
       )}
     </div>
@@ -496,6 +501,26 @@ function BirdIcon({ className = '' }) {
       <path d="M9.6 17.4c-.7-1.3-1-2.8-.8-4.3.2-1.3.8-2.4 1.7-3.3 1.5-1.4 3.3-1.6 5-1.3" />
       <path d="M12.4 13.6c.9 1.6 2.4 2.7 4.2 3.1" />
       <path d="M19.6 10.6c0-.4.2-.7.6-.9.3-.2.7-.2 1 0" />
+    </svg>
+  )
+}
+
+function RefreshIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M20 11a8 8 0 0 0-14.8-3" />
+      <path d="M4 4v4h4" />
+      <path d="M4 13a8 8 0 0 0 14.8 3" />
+      <path d="M20 20v-4h-4" />
     </svg>
   )
 }
@@ -596,8 +621,8 @@ function NightIcon({ className = '' }) {
 
 function PhoneFrame({ children }) {
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#1f2421] sm:flex sm:items-center sm:justify-center sm:p-6">
-      <div className="relative mx-auto flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-white sm:h-[calc(100dvh-3rem)] sm:max-h-[900px] sm:rounded-[2rem] sm:shadow-[0_28px_70px_-20px_rgba(0,0,0,0.75)] sm:ring-1 sm:ring-white/10">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-transparent sm:flex sm:items-center sm:justify-center sm:p-6">
+      <div className="relative mx-auto flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-transparent sm:h-[calc(100dvh-3rem)] sm:max-h-[900px] sm:rounded-[2rem] sm:bg-[#f7f9f8]/45 sm:shadow-[0_28px_70px_-24px_rgba(46,79,74,0.35)] sm:ring-1 sm:ring-[#2e4f4a]/10">
         {children}
       </div>
     </div>
@@ -606,7 +631,7 @@ function PhoneFrame({ children }) {
 
 function ScreenHeader({ title, subtitle, onBack, progress, total, action }) {
   return (
-    <header className="shrink-0 border-b border-leaf-100 bg-white/95 px-4 py-3">
+    <header className="shrink-0 bg-[#f7f9f8]/55 px-4 py-3 shadow-[0_1px_0_rgba(46,79,74,0.05)] backdrop-blur-xl">
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -619,12 +644,14 @@ function ScreenHeader({ title, subtitle, onBack, progress, total, action }) {
 
         <div className="min-w-0 flex-1 pr-1">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="truncate text-[16px] font-semibold text-ink">{title}</h2>
-            <span className="shrink-0 text-[13px] text-ink-soft">{subtitle}</span>
+            <h2 className="truncate text-[18px] font-semibold tracking-[0.06em] text-leaf-700">
+              {title}
+            </h2>
+            <span className="shrink-0 text-[12px] text-ink-soft">{subtitle}</span>
           </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-leaf-100">
+          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-leaf-100/70">
             <div
-              className="h-full rounded-full bg-leaf-500 transition-[width] duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-[#cfe8d7] to-[#2e4f4a] transition-[width] duration-300"
               style={{ width: `${(progress / total) * 100}%` }}
             />
           </div>
@@ -636,184 +663,260 @@ function ScreenHeader({ title, subtitle, onBack, progress, total, action }) {
   )
 }
 
+function pickRandomHero(excludeId) {
+  const candidates = ALL_BIRDS.filter(
+    (bird) => bird.realImg && !bird.realImg.includes('placeholder'),
+  )
+  const pool = excludeId
+    ? candidates.filter((bird) => bird.id !== excludeId)
+    : candidates
+  const shuffled = shuffle([...(pool.length ? pool : candidates)])
+  return shuffled[0] ?? null
+}
+
 function HomePage({
   onStartLevel,
   onOpenDex,
   onOpenAbout,
   passedBeginner,
   passedAdvanced,
+  unlocked,
 }) {
-  // 首页「视觉橱窗」：组件挂载时从全量鸟类（需有实拍图）随机抽 5 只，刷新即重新洗牌
-  const [showcaseBirds, setShowcaseBirds] = useState([])
-  useEffect(() => {
-    const candidates = ALL_BIRDS.filter(
-      (bird) => bird.realImg && !bird.realImg.includes('placeholder'),
-    )
-    const shuffled = shuffle([...candidates])
-    setShowcaseBirds(shuffled.slice(0, 5))
-  }, [])
+  // 首页 Hero：每次挂载从图鉴中随机抽一只带实拍图的鸟
+  const [heroBird, setHeroBird] = useState(() => pickRandomHero())
+  const [heroOpen, setHeroOpen] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [heroVisible, setHeroVisible] = useState(true)
 
-  // 当前推荐（实心深绿）按钮：
-  // - 未过入门 → 入门
-  // - 过入门未过进阶 → 进阶
-  // - 进阶通过 → 大师
-  const recommendedLevelId = passedAdvanced
+  const refreshHero = () => {
+    if (refreshing) return
+    setRefreshing(true)
+    setHeroVisible(false)
+    window.setTimeout(() => {
+      setHeroBird((current) => pickRandomHero(current?.id))
+      setHeroVisible(true)
+    }, 220)
+    window.setTimeout(() => setRefreshing(false), 620)
+  }
+
+  const unlockedAdvanced = passedBeginner
+  const unlockedMaster = passedAdvanced
+  const recommendedLevelId = unlockedMaster
     ? 'master'
-    : passedBeginner
+    : unlockedAdvanced
       ? 'advanced'
       : 'beginner'
 
-  const unlockedBeginner = true
-  const unlockedAdvanced = passedBeginner
-  const unlockedMaster = passedAdvanced
-
-  // 按钮样式辅助：recommended 深绿实心；其他已解锁 白底描边；未解锁 浅灰底
-  function levelBtnClass(levelId, unlocked) {
+  const levelButtonClass = (levelId, unlocked) => {
+    if (!unlocked) {
+      return 'cursor-not-allowed bg-white/45 text-fg-subtle'
+    }
     if (levelId === recommendedLevelId) {
-      return 'border border-leaf-700 bg-leaf-700 text-white hover:bg-leaf-600 active:bg-leaf-600'
+      return 'level-primary'
     }
-    if (unlocked) {
-      return 'border border-line bg-white text-ink hover:bg-surface-muted active:bg-surface-muted'
-    }
-    return 'cursor-not-allowed border border-line bg-surface-muted text-fg-subtle'
+    return 'level-neutral'
   }
 
-  function levelPillClass(levelId) {
-    if (levelId === recommendedLevelId) {
-      return 'rounded-full bg-white/20 px-2 py-0.5 text-[12px] font-medium text-white'
-    }
-    return 'rounded-full bg-leaf-50 px-2 py-0.5 text-[12px] font-medium text-leaf-700'
-  }
   return (
-    <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden px-6 pb-8 pt-8">
-      <div className="flex flex-1 flex-col justify-center">
-        <div className="relative shrink-0">
+    <>
+      <div className="relative flex h-full flex-col overflow-y-auto overflow-x-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-14 h-52 w-52 rounded-full bg-leaf-100/70"
+            className="absolute -left-28 top-8 h-72 w-72 rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(46,79,74,0.13) 0%, rgba(46,79,74,0) 70%)',
+            }}
           />
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-28 bottom-4 h-44 w-44 rounded-full bg-leaf-50"
+            className="absolute -right-28 top-1/3 h-[340px] w-[340px] rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(91,126,116,0.18) 0%, rgba(91,126,116,0) 72%)',
+            }}
           />
-
-          <div className="relative">
-            <div className="flex items-center gap-2 text-leaf-600">
-              <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-leaf-100">
-                <BirdIcon className="h-5 w-5" />
-              </span>
-              <span className="text-[13px] font-medium text-ink-soft">
-                杭州常见鸟类
-              </span>
-            </div>
-
-            <h1 className="mt-6 text-[44px] font-semibold leading-[1.15] tracking-normal text-ink">
-              知啾
-            </h1>
-            <p className="mt-3 text-[16px] leading-[1.6] text-ink-soft">
-              三分钟认识身边的鸟
-            </p>
-            <p className="mt-2 text-[13px] leading-[1.6] text-fg-muted">
-              共 {TOTAL_BIRDS} 种鸟类 · 每局随机 {QUESTIONS_PER_LEVEL} 题
-            </p>
-          </div>
+          <div
+            className="absolute -bottom-24 left-1/4 h-80 w-80 rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(165,190,181,0.24) 0%, rgba(165,190,181,0) 70%)',
+            }}
+          />
         </div>
 
-        <section className="relative mt-6 shrink-0">
-          <p className="text-[13px] font-medium text-ink-soft">
-            看看身边的邻居
+        <header className="relative z-10 px-6 pt-12">
+          <h1 className="logo-title text-[54px] text-leaf-700">
+            知啾
+          </h1>
+          <p className="mt-2 text-[13px] font-semibold leading-[1.4] tracking-[0.05em] text-leaf-700/80">
+            杭州常见鸟类
           </p>
-          <div className="hide-scrollbar -mx-6 mt-4 overflow-x-auto px-6 pb-2">
-            <ul className="flex w-max gap-4">
-              {showcaseBirds.map((bird) => (
-                <li key={bird.id} className="shrink-0">
-                  <div className="flex h-52 w-40 flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-resting">
+          <p className="mt-0.5 text-[11px] leading-[1.4] tracking-[0.04em] text-fg-muted">
+            三分钟认识身边的鸟
+          </p>
+        </header>
+
+        {heroBird && (
+          <main className="relative z-10 mt-8 flex w-full justify-end">
+            <div className="hero-glow relative z-10 mr-1 aspect-square w-[min(76vw,310px,38dvh)]">
+              <div
+                className={`absolute inset-0 transition-opacity duration-300 ${
+                  heroVisible ? 'opacity-100' : 'opacity-0'
+                }`}
+                style={{
+                  maskImage:
+                    'radial-gradient(ellipse 84% 84% at 52% 46%, #000 38%, transparent 100%)',
+                  WebkitMaskImage:
+                    'radial-gradient(ellipse 84% 84% at 52% 46%, #000 38%, transparent 100%)',
+                }}
+              >
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    maskImage:
+                      'linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 100%)',
+                    WebkitMaskImage:
+                      'linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 100%)',
+                  }}
+                >
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      maskImage:
+                        'linear-gradient(to right, transparent 0%, #000 14%, #000 84%, transparent 100%)',
+                      WebkitMaskImage:
+                        'linear-gradient(to right, transparent 0%, #000 14%, #000 84%, transparent 100%)',
+                    }}
+                  >
                     <BirdImage
-                      bird={bird}
+                      bird={heroBird}
                       prefer="real"
-                      alt={bird.name}
-                      className="aspect-square w-full object-cover"
+                      alt={heroBird.name}
+                      className="h-full w-full"
+                      fit="contain"
+                      loading="eager"
+                      fetchPriority="high"
                     />
-                    <p className="flex flex-1 items-center justify-center px-3 text-[13px] font-medium text-ink">
-                      {bird.name}
-                    </p>
                   </div>
-                </li>
-              ))}
-            </ul>
+                </div>
+              </div>
+
+              <div className="absolute -bottom-5 right-2 z-20 flex w-[min(84vw,320px)] items-center gap-2.5 rounded-full border border-white/70 bg-white/85 py-2.5 pl-4 pr-2.5 shadow-[0_14px_36px_-20px_rgba(46,79,74,0.28),0_2px_8px_rgba(31,35,40,0.04)] backdrop-blur-[10px]">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-[17px] font-semibold leading-[1.2] tracking-[0.03em] text-leaf-800">
+                    {heroBird.name}
+                  </p>
+                  <p className="truncate text-[9px] tracking-[0.03em] text-fg-muted">
+                    {heroBird.englishName || '—'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHeroOpen(true)}
+                  aria-label={`查看${heroBird.name}图鉴详情`}
+                  className="shrink-0 rounded-full bg-leaf-700 px-2.5 py-1.5 text-[10px] font-medium text-white shadow-[0_4px_12px_rgba(46,79,74,0.2)] transition-colors hover:bg-leaf-600 active:bg-leaf-800"
+                >
+                  查看图鉴
+                  <span aria-hidden="true" className="ml-0.5 text-[11px] leading-none">
+                    ↗
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={refreshHero}
+                  disabled={refreshing}
+                  aria-label="换一只鸟"
+                  title="换一只鸟"
+                  className="absolute -top-9 right-2 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white text-leaf-700 shadow-[0_6px_18px_-8px_rgba(46,79,74,0.35),inset_0_1px_0_rgba(255,255,255,0.9)] transition-colors hover:bg-white/95 active:bg-[#f4f8f5] disabled:opacity-70"
+                >
+                  <RefreshIcon
+                    className={`h-4 w-4 ${
+                      refreshing ? 'animate-[spin_0.6s_ease-in-out]' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </main>
+        )}
+
+        <footer className="relative z-10 mt-11 px-4 pb-6">
+          <div className="rounded-[28px] bg-white/30 p-2.5 shadow-[0_18px_50px_-38px_rgba(46,79,74,0.35)] backdrop-blur-xl">
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => onStartLevel('beginner')}
+                className={`flex h-14 w-full items-center justify-center rounded-2xl text-[15px] font-semibold transition-colors ${levelButtonClass('beginner', true)}`}
+              >
+                入门
+              </button>
+              <button
+                type="button"
+                onClick={() => onStartLevel('advanced')}
+                disabled={!unlockedAdvanced}
+                className={`flex h-14 w-full items-center justify-center gap-1 rounded-2xl text-[15px] font-semibold transition-colors ${levelButtonClass('advanced', unlockedAdvanced)}`}
+              >
+                进阶
+                {!unlockedAdvanced && <span aria-hidden="true">🔒</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => onStartLevel('master')}
+                disabled={!unlockedMaster}
+                className={`flex h-14 w-full items-center justify-center gap-1 rounded-2xl text-[15px] font-semibold transition-colors ${levelButtonClass('master', unlockedMaster)}`}
+              >
+                大师
+                {!unlockedMaster && <span aria-hidden="true">🔒</span>}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenDex}
+              className="mt-2 flex h-12 w-full items-center justify-between rounded-2xl bg-white/45 px-4 text-[13px] font-medium text-leaf-700 backdrop-blur-xl transition-colors hover:bg-white/65 active:bg-white/75"
+            >
+              <span>我的图鉴</span>
+              <span className="flex items-center gap-2 text-[10px] text-leaf-700/55">
+                {unlocked?.size ?? 0} / {TOTAL_BIRDS}
+                <span
+                  aria-hidden="true"
+                  className="text-[13px] text-leaf-700/45"
+                >
+                  ↗
+                </span>
+              </span>
+            </button>
           </div>
-        </section>
+
+          <button
+            type="button"
+            onClick={onOpenAbout}
+            className="mx-auto mt-3 block text-[10px] text-fg-muted transition-colors hover:text-leaf-700"
+          >
+            关于知啾
+          </button>
+        </footer>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-3 pt-6">
-        <button
-          type="button"
-          onClick={() => onStartLevel('beginner')}
-          className={`h-12 w-full rounded-xl px-6 text-[16px] font-medium transition-colors ${levelBtnClass('beginner', unlockedBeginner)}`}
-        >
-          开始挑战 · 入门
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onStartLevel('advanced')}
-          disabled={!unlockedAdvanced}
-          className={`flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-medium transition-colors ${levelBtnClass('advanced', unlockedAdvanced)}`}
-        >
-          <span>进阶挑战</span>
-          {unlockedAdvanced ? (
-            <span className={`shrink-0 ${levelPillClass('advanced')}`}>
-              已解锁
-            </span>
-          ) : (
-            <span aria-hidden="true" className="shrink-0 text-[13px]">🔒</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onStartLevel('master')}
-          disabled={!unlockedMaster}
-          className={`flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-medium transition-colors ${levelBtnClass('master', unlockedMaster)}`}
-        >
-          <span>大师挑战</span>
-          {unlockedMaster ? (
-            <span className={`shrink-0 ${levelPillClass('master')}`}>
-              已解锁
-            </span>
-          ) : (
-            <span aria-hidden="true" className="shrink-0 text-[13px]">🔒</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenDex}
-          className="mx-auto rounded-lg px-4 py-2 text-[13px] font-medium text-ink-soft transition-colors hover:text-ink active:bg-surface-muted"
-        >
-          我的图鉴
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onClick={onOpenAbout}
-        className="mt-4 shrink-0 text-center text-[12px] text-ink-soft transition-colors hover:text-ink active:text-ink"
-      >
-        关于知啾
-      </button>
-
-      <p className="mt-2 shrink-0 text-center text-[12px] text-fg-muted">
-        知啾 · 鸟类识别入门 Demo
-      </p>
-    </div>
+      {heroBird && heroOpen && (
+        <BirdModal
+          bird={heroBird}
+          onClose={() => setHeroOpen(false)}
+          unlocked={unlocked}
+        />
+      )}
+    </>
   )
 }
 
 function AboutPage({ onBack }) {
   return (
     <div className="flex h-full flex-col overflow-y-auto overflow-x-hidden">
-      <header className="sticky top-0 z-10 shrink-0 border-b border-leaf-100 bg-white/95 px-4 py-3">
+      <header className="sticky top-0 z-10 shrink-0 border-b border-leaf-100 bg-[#f7f9f8]/85 backdrop-blur-sm px-4 py-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -823,7 +926,9 @@ function AboutPage({ onBack }) {
           >
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
-          <h2 className="text-[16px] font-semibold text-ink">关于知啾</h2>
+          <h2 className="text-[18px] font-semibold tracking-[0.06em] text-leaf-700">
+            关于知啾
+          </h2>
         </div>
       </header>
 
@@ -877,6 +982,23 @@ function AboutPage({ onBack }) {
           >
             在 GitHub 上查看
           </a>
+        </section>
+
+        <section className="mt-7">
+          <h3 className="text-[13px] font-medium tracking-[0.04em] text-ink-soft">
+            资源与致谢
+          </h3>
+          <div className="mt-3 flex flex-col gap-2.5 text-[14px] leading-[1.75] text-ink">
+            <p>
+              图片来源：本项目的鸟类实拍图部分来自 eBird（Macaulay Library），部分由本人及朋友拍摄和分享，仅用于非商业性的课程练习与展示。如需引用或商用，请自行联系原始版权所有者。
+            </p>
+            <p>
+              声音来源：鸟鸣录音均来自 Xeno-canto 网站，遵循 CC BY-NC-SA 4.0 协议。为适配练习需求，音频在引用时已进行截取剪辑。原始录音的版权归各位录音师所有。
+            </p>
+            <p>
+              致谢：感谢 eBird 与 Xeno-canto 提供的开放资源，以及所有录音师和摄影师的无私分享。
+            </p>
+          </div>
         </section>
       </div>
     </div>
@@ -973,13 +1095,13 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
 
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-7"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-9"
       >
-        <span className="inline-flex items-center rounded-full bg-leaf-100 px-3 py-1 text-[12px] font-medium text-leaf-700">
+        <span className="inline-flex items-center rounded-full bg-[#e8f5e9]/85 px-3.5 py-1.5 text-[12px] font-medium text-leaf-800 shadow-[0_2px_8px_rgba(46,79,74,0.04)] backdrop-blur-md">
           {QUESTION_TYPE_LABELS[question.type] ?? '识别练习'}
         </span>
 
-        <h2 className="mt-4 text-[21px] font-semibold leading-[1.55] text-ink">
+        <h2 className="mt-4 text-[22px] font-semibold leading-[1.6] text-ink">
           {question.question}
         </h2>
 
@@ -1028,7 +1150,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
             type="button"
             onClick={handlePlaySound}
             disabled={playing}
-            className="mt-4 inline-flex items-center gap-2 rounded-full border border-leaf-300 bg-leaf-50 px-4 py-2.5 text-[14px] font-medium text-leaf-700 transition-colors active:bg-leaf-100 disabled:opacity-80"
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[13px] font-medium text-leaf-700 shadow-[0_4px_16px_rgba(31,35,40,0.04)] backdrop-blur-md transition-colors active:bg-white disabled:opacity-80"
           >
             <span aria-hidden="true" className="text-[15px] leading-none">
               🔊
@@ -1057,14 +1179,31 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
               : null
 
             let stateClass =
-              'border-leaf-200 bg-white text-ink active:border-leaf-300 active:bg-leaf-50'
+              'bg-white text-ink shadow-[0_4px_20px_rgba(31,35,40,0.04)]'
+            let imageStateClass =
+              'bg-white shadow-[0_4px_20px_rgba(31,35,40,0.04)]'
             if (answered && isAnswer) {
-              stateClass = 'border-leaf-500 bg-leaf-100 text-leaf-700'
+              stateClass =
+                'bg-[#e8f5e9] text-leaf-800 shadow-[0_0_0_1px_rgba(165,214,167,0.55),0_6px_20px_rgba(46,125,50,0.10)]'
+              imageStateClass =
+                'bg-white shadow-[0_0_0_3px_rgba(165,214,167,0.9),0_8px_24px_rgba(46,125,50,0.14)]'
             } else if (answered && isPicked && !isAnswer) {
-              stateClass = 'border-[#e5b8aa] bg-[#fdf3f0] text-[#9d5642]'
+              stateClass =
+                'bg-[#fff1ee] text-[#b33a2b] shadow-[0_0_0_1px_rgba(209,36,47,0.12),0_4px_16px_rgba(209,36,47,0.05)]'
+              imageStateClass =
+                'bg-white shadow-[0_0_0_3px_rgba(244,170,170,0.8),0_8px_24px_rgba(209,36,47,0.08)]'
             } else if (answered) {
-              stateClass = 'border-leaf-100 bg-white text-ink-soft'
+              stateClass =
+                'bg-white/65 text-ink-soft shadow-[0_2px_10px_rgba(31,35,40,0.03)]'
+              imageStateClass =
+                'bg-white opacity-60 shadow-[0_4px_20px_rgba(31,35,40,0.04)]'
             }
+            const optionBadgeClass =
+              answered && isAnswer
+                ? 'bg-[#d7efdc] text-leaf-800'
+                : answered && isPicked
+                  ? 'bg-[#ffe3dc] text-[#b33a2b]'
+                  : 'bg-[#f1f5f3] text-ink-soft'
 
             return (
               <button
@@ -1086,13 +1225,13 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                 }}
                 disabled={answered}
                 aria-label={question.options[index]}
-                className={`relative overflow-hidden rounded-2xl border text-left transition-colors ${
+                className={`relative overflow-hidden rounded-2xl text-left transition-all ${
                   isImage
-                    ? 'aspect-square p-1'
+                    ? 'aspect-square'
                     : useSingleColumn
                       ? 'flex items-start gap-3 px-4 py-3.5 text-[16px]'
                       : 'flex items-center gap-3 px-4 py-3.5 text-[16px]'
-                } ${stateClass}`}
+                } ${isImage ? imageStateClass : stateClass}`}
               >
                 {isImage ? (
                   <>
@@ -1100,16 +1239,18 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                       bird={optionBird}
                       prefer="real"
                       alt={question.options[index]}
-                      className="h-full w-full rounded-xl object-cover"
+                      className="h-full w-full object-cover"
                       fetchPriority="low"
                     />
-                    <span className="pointer-events-none absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-[11px] font-medium text-white">
+                    <span className="pointer-events-none absolute left-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#1f2328]/55 text-[11px] font-medium text-white shadow-[0_2px_8px_rgba(0,0,0,0.15)] backdrop-blur-md">
                       {String.fromCharCode(65 + index)}
                     </span>
                   </>
                 ) : (
                   <>
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-[13px] font-medium opacity-70">
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold ${optionBadgeClass}`}
+                    >
                       {String.fromCharCode(65 + index)}
                     </span>
                     <span
@@ -1128,23 +1269,23 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
 
         <div className="mt-6">
           {!answered ? (
-            <div className="rounded-2xl border border-dashed border-leaf-200 bg-leaf-50/60 px-4 py-5 text-center text-[14px] text-ink-soft">
+            <div className="rounded-[20px] bg-white/60 px-5 py-6 text-center text-[14px] leading-[1.7] text-ink-soft shadow-[0_4px_20px_rgba(31,35,40,0.03)] backdrop-blur-md">
               选择一个答案，这里会显示对错与解析
             </div>
           ) : (
-            <div className="rounded-2xl border border-leaf-200 bg-leaf-50 px-4 py-4">
+            <div className="rounded-[20px] bg-white/85 px-5 py-5 shadow-[0_8px_28px_-20px_rgba(31,35,40,0.14)] backdrop-blur-md">
               <p className="flex items-center gap-2 text-[15px] font-semibold text-leaf-700">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-leaf-500 text-[12px] text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-leaf-700 text-[12px] text-white">
                   {isCorrect ? '✓' : '!'}
                 </span>
                 {isCorrect ? '答对啦' : '再想想'}
               </p>
-              <p className="mt-2 text-[14px] leading-[1.7] text-ink-soft">
+              <p className="mt-2 text-[14px] leading-[1.8] text-ink-soft">
                 {question.explanation}
               </p>
               {isImageQuestion && question.bird && (
-                <div className="mt-3 flex gap-3 rounded-xl bg-white p-3">
-                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-leaf-100">
+                <div className="mt-3 flex gap-3 rounded-2xl bg-[#f7faf8] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
+                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-leaf-100">
                     <BirdImage
                       bird={{
                         name: question.bird.name,
@@ -1158,10 +1299,10 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-medium text-ink">
+                    <p className="text-[13px] font-semibold text-ink">
                       {question.bird.name}
                     </p>
-                    <p className="mt-1 text-[12px] leading-[1.6] text-ink-soft">
+                    <p className="mt-1 text-[12px] leading-[1.75] text-ink-soft">
                       {question.bird.features ?? '暂无特征描述'}
                     </p>
                   </div>
@@ -1173,11 +1314,11 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
       </div>
 
       {answered && !unlockBird && (
-        <div className="shrink-0 border-t border-leaf-100 bg-white px-5 pb-4 pt-3">
+        <div className="shrink-0 px-4 pb-6 pt-3">
           <button
             type="button"
             onClick={handleNext}
-            className="w-full rounded-2xl bg-leaf-500 px-6 py-3.5 text-[16px] font-medium text-white shadow-[0_8px_20px_-10px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
+            className="w-full rounded-full bg-leaf-700 px-6 py-4 text-[16px] font-semibold text-white shadow-[0_12px_30px_-12px_rgba(46,79,74,0.5)] transition-colors hover:bg-leaf-600 active:bg-leaf-800"
           >
             {isLast ? '完成挑战' : '下一题'}
           </button>
@@ -1222,7 +1363,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
                   onCorrect(unlockBird.id)
                   setUnlockBird(null)
                 }}
-                className="w-full rounded-2xl bg-leaf-500 px-6 py-3.5 text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
+                className="w-full rounded-xl bg-leaf-700 px-6 py-3.5 text-[16px] font-medium text-white shadow-none transition-colors hover:bg-leaf-600 active:bg-leaf-600"
               >
                 太棒了！
               </button>
@@ -1271,7 +1412,13 @@ function DexPage({ onBack, unlocked, onReset }) {
   }, [toastKey])
 
   return (
-    <div className="relative flex h-full flex-col">
+    <div
+      className="relative flex h-full flex-col"
+      style={{
+        backgroundImage:
+          'radial-gradient(circle at 8% 10%, rgba(46,79,74,0.08) 0%, rgba(46,79,74,0) 42%), radial-gradient(circle at 92% 18%, rgba(91,126,116,0.10) 0%, rgba(91,126,116,0) 46%), radial-gradient(circle at 30% 92%, rgba(165,190,181,0.12) 0%, rgba(165,190,181,0) 45%)',
+      }}
+    >
       <ScreenHeader
         title="我的图鉴"
         subtitle={`已点亮 ${unlockedCount} / ${TOTAL_BIRDS}`}
@@ -1282,7 +1429,7 @@ function DexPage({ onBack, unlocked, onReset }) {
           <button
             type="button"
             onClick={onReset}
-            className="shrink-0 self-start rounded-full border border-leaf-200 px-2.5 py-1 text-[11px] text-ink-soft transition-colors active:bg-leaf-50"
+            className="shrink-0 self-start rounded-full bg-white/55 px-3 py-1.5 text-[11px] text-ink-soft backdrop-blur-md transition-colors hover:bg-white/75 active:bg-white/85"
           >
             重置进度
           </button>
@@ -1297,10 +1444,10 @@ function DexPage({ onBack, unlocked, onReset }) {
               type="button"
               onClick={() => setTab(item.id)}
               aria-pressed={tab === item.id}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-3.5 py-2 text-[12px] font-medium transition-colors ${
                 tab === item.id
-                  ? 'border-leaf-500 bg-leaf-500 text-white'
-                  : 'border-leaf-200 bg-white text-ink-soft active:bg-leaf-50'
+                  ? 'bg-[#e8f5e9] text-leaf-800 shadow-[0_4px_14px_-12px_rgba(46,79,74,0.3)]'
+                  : 'bg-white/55 text-ink-soft backdrop-blur-md hover:bg-white/70 active:bg-white/80'
               }`}
             >
               {item.label}
@@ -1310,7 +1457,7 @@ function DexPage({ onBack, unlocked, onReset }) {
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-3">
-        <p className="text-[13px] leading-[1.6] text-ink-soft">
+        <p className="text-[12px] leading-[1.6] text-ink-soft">
           答对题目即可点亮卡片，点击已点亮的鸟可以查看详情。
         </p>
 
@@ -1329,15 +1476,13 @@ function DexPage({ onBack, unlocked, onReset }) {
                     setToastKey(Date.now())
                   }
                 }}
-                className={`overflow-hidden rounded-2xl border p-3 text-left transition-colors ${
-                  lit
-                    ? 'border-leaf-200 bg-white active:border-leaf-300 active:bg-leaf-50'
-                    : 'border-dashed border-leaf-200 bg-leaf-50/50'
+                className={`overflow-hidden rounded-[20px] p-3 text-left shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-transform active:scale-[0.99] ${
+                  lit ? 'bg-white/80' : 'bg-white/50'
                 }`}
               >
                 <div
-                  className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-xl ${
-                    lit ? 'bg-leaf-100 text-leaf-500' : 'bg-leaf-100/80 text-leaf-300'
+                  className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl ${
+                    lit ? 'bg-transparent text-leaf-500' : 'bg-leaf-50/60 text-leaf-300'
                   }`}
                 >
                   <BirdIcon className="absolute h-8 w-8" />
@@ -1351,15 +1496,15 @@ function DexPage({ onBack, unlocked, onReset }) {
                   )}
                 </div>
                 <p
-                  className={`mt-2.5 text-[15px] font-medium ${
+                  className={`mt-3 text-[16px] font-semibold leading-[1.3] ${
                     lit ? 'text-ink' : 'text-ink-soft'
                   }`}
                 >
                   {lit ? bird.name : '？？？'}
                 </p>
                 <p
-                  className={`text-[12px] ${
-                    lit ? 'text-leaf-600' : 'text-ink-soft/70'
+                  className={`mt-1 text-[10px] leading-[1.6] ${
+                    lit ? 'text-fg-subtle' : 'text-ink-soft/60'
                   }`}
                 >
                   {lit ? '点击查看详情' : '未点亮'}
@@ -1385,7 +1530,11 @@ function DexPage({ onBack, unlocked, onReset }) {
       )}
 
       {activeBird && (
-        <BirdModal bird={activeBird} onClose={() => setActiveBird(null)} />
+        <BirdModal
+          bird={activeBird}
+          onClose={() => setActiveBird(null)}
+          unlocked={unlocked}
+        />
       )}
     </div>
   )
@@ -1400,7 +1549,7 @@ const RESIDENCY_STYLES = {
   '夏候鸟/旅鸟': 'bg-attention-subtle text-attention',
 }
 
-function BirdModal({ bird, onClose }) {
+function BirdModal({ bird, onClose, unlocked }) {
   const [mode, setMode] = useState('cartoon')
   const [activeFormIndex, setActiveFormIndex] = useState(0)
   const [isClosing, setIsClosing] = useState(false)
@@ -1414,6 +1563,7 @@ function BirdModal({ bird, onClose }) {
   const formLabel = currentForm?.label ?? ''
   const formImageUrl = currentForm?.imageUrl
   const label = mode === 'cartoon' ? '手绘图' : '实拍图'
+  const isUnlocked = unlocked?.has?.(bird.id)
   const handleClose = () => {
     if (isClosing) return
     setIsClosing(true)
@@ -1437,13 +1587,13 @@ function BirdModal({ bird, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-label={`${bird.name}详情`}
-        className={`animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_24px_-8px_rgba(31,35,40,0.18),0_2px_8px_rgba(31,35,40,0.06)] transition-all duration-200 ${
+        className={`animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-[24px] bg-white/90 shadow-[0_12px_40px_-12px_rgba(31,35,40,0.16)] backdrop-blur-xl transition-all duration-200 ${
           isClosing ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
         }`}
       >
         {bird.forms?.length > 1 && (
           <div
-            className="flex flex-wrap justify-center gap-2 border-b border-line bg-white px-4 py-3 pr-12"
+            className="flex flex-wrap justify-center gap-2 bg-white/60 px-4 py-3 pr-12 backdrop-blur-xl"
             aria-label="形态切换"
           >
             {bird.forms.map((form, index) => (
@@ -1452,10 +1602,10 @@ function BirdModal({ bird, onClose }) {
                 type="button"
                 aria-pressed={activeFormIndex === index}
                 onClick={() => setActiveFormIndex(index)}
-                className={`rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
                   activeFormIndex === index
-                    ? 'border-leaf-700 bg-leaf-700 text-white'
-                    : 'border-line bg-white text-ink-soft hover:bg-surface-muted active:bg-surface-muted'
+                    ? 'bg-[#e8f5e9] text-leaf-800'
+                    : 'bg-white/55 text-ink-soft hover:bg-white/75 active:bg-white/85'
                 }`}
               >
                 {form.label}
@@ -1464,14 +1614,14 @@ function BirdModal({ bird, onClose }) {
           </div>
         )}
 
-        <div className="relative aspect-square w-full overflow-hidden bg-white">
+        <div className="relative aspect-square w-full overflow-hidden bg-transparent">
           <BirdImage
             key={`${bird.id}-${mode}-${activeFormIndex}`}
             bird={bird}
             prefer={mode}
             formImageUrl={formImageUrl}
             alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
-            className="h-full w-full animate-fade-in bg-white object-cover"
+            className="h-full w-full animate-fade-in bg-white/60 object-cover"
           />
 
           <button
@@ -1479,7 +1629,7 @@ function BirdModal({ bird, onClose }) {
             onClick={() =>
               setMode((prev) => (prev === 'cartoon' ? 'real' : 'cartoon'))
             }
-            className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-white/70 bg-white/90 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-none backdrop-blur-sm transition-colors hover:bg-white active:bg-white"
+            className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
           >
             <SwitchIcon className="h-3.5 w-3.5" />
             切换为{mode === 'real' ? '手绘图' : '实拍图'}
@@ -1488,7 +1638,7 @@ function BirdModal({ bird, onClose }) {
 
         <div className="px-5 pb-5 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <h3 className="min-w-0 text-[20px] font-semibold leading-[1.3] text-ink">
+            <h3 className="min-w-0 text-[21px] font-semibold leading-[1.3] text-leaf-800">
               {bird.name}
             </h3>
             <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
@@ -1507,6 +1657,17 @@ function BirdModal({ bird, onClose }) {
               {bird.activity?.includes('crepuscular') && (
                 <span className="text-[14px] leading-none" title="晨昏活动" aria-label="晨昏活动">
                   🌇
+                </span>
+              )}
+              {typeof isUnlocked === 'boolean' && (
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[12px] font-medium leading-none ${
+                    isUnlocked
+                      ? 'bg-success-subtle text-success'
+                      : 'bg-surface-muted text-ink-soft'
+                  }`}
+                >
+                  {isUnlocked ? '已点亮' : '未点亮'}
                 </span>
               )}
               <span
@@ -1528,7 +1689,7 @@ function BirdModal({ bird, onClose }) {
               )}
             </div>
           )}
-          <div className="mt-3 h-px bg-line" />
+          <div className="mt-3 h-px bg-leaf-700/10" />
           <p className="mt-3 text-[12px] font-medium text-ink-soft">识别特征</p>
           <p className="mt-1.5 text-[14px] leading-[1.6] text-ink-soft">
             {bird.features}
@@ -1539,7 +1700,7 @@ function BirdModal({ bird, onClose }) {
           type="button"
           onClick={handleClose}
           aria-label="关闭"
-          className="absolute right-3 top-3 z-50 flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white/95 text-ink-soft shadow-none backdrop-blur-sm transition-colors hover:text-ink active:bg-white"
+          className="absolute right-3 top-3 z-50 flex h-8 w-8 items-center justify-center rounded-lg bg-white/80 text-ink-soft shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:text-ink active:bg-white"
         >
           <CloseIcon className="h-4 w-4" />
         </button>
@@ -1641,7 +1802,7 @@ function ResultPage({
         <button
           type="button"
           onClick={primaryAction}
-          className="w-full rounded-2xl bg-leaf-500 px-6 py-4 text-[17px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(79,138,97,0.9)] transition-colors active:bg-leaf-600"
+          className="w-full rounded-xl bg-leaf-700 px-6 py-4 text-[17px] font-medium text-white shadow-none transition-colors hover:bg-leaf-600 active:bg-leaf-600"
         >
           {primaryLabel}
         </button>
@@ -1752,6 +1913,7 @@ export default function App() {
           onOpenAbout={() => setPage('about')}
           passedBeginner={passedBeginner}
           passedAdvanced={passedAdvanced}
+          unlocked={unlocked}
         />
       )}
       {page === 'quiz' && sessionLevel && (

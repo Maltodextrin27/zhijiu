@@ -1,15 +1,35 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+@font-face {
+  font-family: "AiDianFengYaHeiChangTi";
+  src:
+    local("AiDianFengYaHeiChangTi"),
+    local("爱点风雅黑长体"),
+    url("/fonts/AiDianFengYaHeiChangTi20260830-2.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 
-  --color-ink: #2b3a32;
-  --color-ink-soft: #6b7a72;
-  --color-surface-muted: #f6f8fa;
-  --color-line: #d1d9e0;
-  --color-fg-muted: #59636e;
-  --color-fg-subtle: #8c959f;
+@font-face {
+  font-family: "AlibabaPuHuiTi";
+  src: url("/fonts/AlibabaPuHuiTi-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "AlibabaPuHuiTi", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --color-ink: #263832;
+  --color-ink-soft: #66766f;
+  --color-surface-muted: #f1f5f3;
+  --color-line: #d3ded8;
+  --color-fg-muted: #5f6d66;
+  --color-fg-subtle: #8a9992;
+  --color-fg-soft: #666666;
 
   --color-accent: #0969da;
   --color-accent-subtle: #ddf4ff;
@@ -22,16 +42,23 @@
   --color-done: #8250df;
   --color-done-subtle: #fbefff;
 
-  --color-leaf-50: #f4faf6;
-  --color-leaf-100: #e9f4ed;
-  --color-leaf-200: #d2e8da;
-  --color-leaf-300: #b0d8c0;
-  --color-leaf-400: #86bd9e;
-  --color-leaf-500: #5f9e74;
-  --color-leaf-600: #4b8a61;
-  --color-leaf-700: #3b6f4e;
+  --color-leaf-50: #f2f7f4;
+  --color-leaf-100: #e3ede8;
+  --color-leaf-200: #c9dad3;
+  --color-leaf-300: #a5beb5;
+  --color-leaf-400: #7c9c92;
+  --color-leaf-500: #5b7e74;
+  --color-leaf-600: #42655e;
+  --color-leaf-700: #2e4f4a;
+  --color-leaf-800: #223d39;
 
-  --shadow-resting: 0 1px 2px rgba(31, 35, 40, 0.06);
+  --shadow-resting: 0 1px 2px rgba(46, 79, 74, 0.06);
+
+  --spacing-xs: 0.5rem;
+  --spacing-sm: 1rem;
+  --spacing-md: 1.5rem;
+  --spacing-lg: 2rem;
+  --spacing-xl: 2.5rem;
 
   --animate-fade-in: fade-in 0.25s ease-out;
 
@@ -55,14 +82,28 @@
     margin: 0;
     font-family: var(--font-sans);
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.7;
     color: var(--color-ink);
-    background-color: #1f2421;
+    background-color: #e8efeb;
+    background-image:
+      linear-gradient(rgba(46, 79, 74, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(46, 79, 74, 0.03) 1px, transparent 1px),
+      radial-gradient(
+        120% 120% at 0% 0%,
+        #f7f9f8 0%,
+        #eff4f1 48%,
+        #e2ebe6 100%
+      );
+    background-size: 32px 32px, 32px 32px, auto;
+    background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
   }
 
-  button {
+  button,
+  input,
+  textarea,
+  select {
     font-family: inherit;
     -webkit-tap-highlight-color: transparent;
   }
@@ -75,10 +116,60 @@
 
   #root {
     min-height: 100dvh;
+    background: transparent;
+    font-family: var(--font-sans);
+  }
+}
+
+@layer components {
+  .hero-glow::before {
+    content: "";
+    position: absolute;
+    inset: -18%;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 80% 20%,
+      rgba(160, 175, 155, 0.6) 0%,
+      transparent 60%
+    );
+    filter: blur(40px);
+  }
+
+  .level-primary {
+    background-image: linear-gradient(
+      135deg,
+      #4e8468 0%,
+      #2e4f4a 58%,
+      #223d39 100%
+    );
+    color: #ffffff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 4px 12px rgba(46, 125, 50, 0.2);
+  }
+
+  .level-neutral {
+    background-color: #ffffff;
+    color: #4a4a4a;
+    box-shadow: inset 0 1px 2px rgba(46, 79, 74, 0.08);
+  }
+
+  .level-neutral:hover {
+    background-color: #fbfdfc;
+    box-shadow: inset 0 1px 2px rgba(46, 79, 74, 0.1);
   }
 }
 
 @layer utilities {
+  .logo-title {
+    font-family: "AiDianFengYaHeiChangTi", "AlibabaPuHuiTi", sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.09em;
+    line-height: 1.1;
+  }
+
   .hide-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;

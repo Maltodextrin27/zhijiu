@@ -30,3 +30,7 @@ npm run build:github
 - `src/App.jsx`：页面、答题和图鉴
 - `src/data.js`：鸟种、题库和图片路径
 - `public/images`：手绘与实拍，WebP，文件名用拼音
+
+## 版权声明
+
+本项目代码仅用于课程练习。项目内包含的图片（来自 eBird）和音频（来自 Xeno-canto）版权归原作者所有，本仓库不主张对上述媒体资源的版权。
