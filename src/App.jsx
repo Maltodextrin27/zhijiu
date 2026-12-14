@@ -294,7 +294,7 @@ const QUESTION_TYPE_LABELS = {
   image: '看图识鸟',
 }
 
-// public 下的图片需带上 Vite base（部署到 Gitee Pages 时为 /zhijiu/）
+// public 下的图片需带上 Vite base（子路径部署时自动添加对应前缀）
 // 同时对文件名（最后一个 / 之后的部分）做 encodeURIComponent，
 // 防止线上服务器不认中文 / 特殊字符路径。只编码文件名，不编码 / 或扩展名。
 function assetUrl(path) {
