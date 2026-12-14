@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig(({ command: _command, mode: _mode }) => {
   return {
-    base: process.env.VITE_BASE_PATH || '/',
+    base: '/zhijiu/',
     plugins: [react(), tailwindcss()],
   }
 })

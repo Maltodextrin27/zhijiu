@@ -107,6 +107,7 @@ const baseLevels = [
             question:
               '天刚亮，窗外传来一串清脆婉转、悦耳动听的鸣唱，节奏明快，像在为清晨"报喜"。最可能是：',
             options: ['麻雀', '鹊鸲', '珠颈斑鸠', '乌鸫'],
+            audio_text: '清脆婉转、节奏明快的连续鸣唱，音韵起伏像在报喜，清晨尤其活跃，因此得名“四喜鸟”。',
             answerIndex: 1,
             explanation:
               '鹊鸲鸣声清脆婉转、富有音韵，因此被称为"四喜鸟"。麻雀是嘈杂的叽叽喳喳，珠颈斑鸠是低沉的咕咕声，乌鸫虽然也会鸣唱但音色更浑厚、旋律更悠长。',
@@ -545,8 +546,8 @@ const BIRD_SLUG = {
   "短耳鸮": "duanerxiao",
 }
 const slugOf = (name) => BIRD_SLUG[name] ?? name
-// 图片统一走 Gitee Raw 直链（配合 index.html 的 no-referrer 绕过防盗链）
-const IMAGE_BASE = 'https://gitee.com/Maltodextrin27/zhijiu-images/raw/master'
+// 图片统一使用 public/images 下的本地资源
+const IMAGE_BASE = '/images'
 const realImageOf = (name) => `${IMAGE_BASE}/${slugOf(name)}.webp`
 const cartoonImageOf = (name) => `${IMAGE_BASE}/${slugOf(name)}_cartoon.webp`
 
@@ -901,6 +902,33 @@ const TAXONOMY_BY_BIRD = {
   短耳鸮: { order: '鸮形目', family: '鸱鸮科', genus: '耳鸮属' },
 }
 
+// 鸟鸣音频配置（Xeno-canto 录音）：id 为 XC 编号，start 为起点秒数，
+// duration 为播放时长（默认 10 秒），fromEnd 为从录音末尾倒数，unavailable 表示该录音不可用
+const AUDIO_CONFIG_BY_BIRD = {
+  乌鸫: { id: '1180530', duration: 25 },
+  白头鹎: { id: '1195437' },
+  鹊鸲: { unavailable: true },
+  白鹡鸰: { id: '842823' },
+  喜鹊: { id: '790551' },
+  夜鹭: { id: '985906' },
+  白鹭: { id: '1174971' },
+  普通翠鸟: { id: '804554' },
+  大山雀: { id: '806892' },
+  黑脸噪鹛: { id: '1098658' },
+  红嘴蓝鹊: { id: '1098632' },
+  黄苇鳽: { id: '1145912', duration: 15, fromEnd: true },
+  白胸苦恶鸟: { id: '1049153' },
+  灰胸竹鸡: { id: '840817', start: 5 },
+  小鸊鷉: { id: '1101785' },
+  中华攀雀: { id: '1175015' },
+  红尾伯劳: { id: '1175009' },
+  大嘴乌鸦: { id: '824066' },
+  松鸦: { id: '841227' },
+  麻雀: { id: '804459' },
+  黑枕黄鹂: { unavailable: true },
+  画眉: { unavailable: true },
+}
+
 export const levelsData = baseLevels.map((level) => ({
   ...level,
   birds: level.birds.map((bird) => ({
@@ -912,6 +940,7 @@ export const levelsData = baseLevels.map((level) => ({
     residency: residencyOf(bird.name),
     ...(INTERNATIONAL_BIRD_NAMES[bird.name] ?? {}),
     taxonomy: TAXONOMY_BY_BIRD[bird.name],
+    audioConfig: AUDIO_CONFIG_BY_BIRD[bird.name],
     questions: [...bird.questions, ...(EXTRA_QUESTIONS[bird.id] ?? [])],
   })),
 }))
@@ -1274,6 +1303,7 @@ const QUESTION_BANK = {
       question:
         '画眉是著名的笼养鸟（现在是保护动物）。如果在野外听到一阵极其婉转、洪亮且变化多端的鸣唱，甚至能模仿其他鸟叫，最可能是？',
       options: ['画眉', '珠颈斑鸠', '大嘴乌鸦', '麻雀'],
+      audio_text: '极其婉转、洪亮且变化多端的鸣唱，乐句自由，能穿插模仿其他鸟叫，被誉为“林中歌唱家”。',
       answerIndex: 0,
       explanation:
         '画眉的鸣声极其优美、复杂，被古人写进无数诗词中。但请注意，野生画眉属于国家二级保护动物，严禁捕捉买卖。',
@@ -1295,6 +1325,7 @@ const QUESTION_BANK = {
       type: 'sound',
       question: '黑枕黄鹂的叫声通常被形容为什么样的音色？',
       options: ['尖锐刺耳的警报声', '极其圆润、响亮的“笛音”或口哨声', '低沉的咕咕声', '像狗叫一样的汪汪声'],
+      audio_text: '极其圆润、响亮的“笛音”式鸣唱，类似“oo-ee-oo”，穿透力强，与它耀眼的外表一样令人难忘。',
       answerIndex: 1,
       explanation:
         '黄鹂的叫声是非常圆润的笛音（类似“oo-ee-oo”），极具穿透力，和它美丽的外表非常匹配。',
@@ -2835,6 +2866,7 @@ export const additionalBirds = ADDITIONAL_BIRD_LIST.map(
     residency: residencyOf(name),
     ...(INTERNATIONAL_BIRD_NAMES[name] ?? {}),
     taxonomy: TAXONOMY_BY_BIRD[name],
+    audioConfig: AUDIO_CONFIG_BY_BIRD[name],
     features: FEATURE_NOTES[name] ?? `${name}的识别要点与习性介绍即将补充，敬请期待。`,
     questions: QUESTION_BANK[name] ?? [],
   }),

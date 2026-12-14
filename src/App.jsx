@@ -27,7 +27,8 @@ function loadProgress() {
 }
 
 const QUESTIONS_PER_LEVEL = 10
-const AUDIO_CLIP_SECONDS = 10 // 试听截取时长：播放到 10 秒自动停止
+const AUDIO_CLIP_SECONDS = 10 // 试听默认时长（audioConfig.duration 可覆盖）
+const XENO_CANTO_BASE = 'https://xeno-canto.org' // Xeno-canto 录音直链前缀
 const PASS_THRESHOLD = 5 // 答对 ≥5 视为通过入门挑战，解锁进阶
 const NEW_BIRD_QUOTA = 4 // 每局优先从未点亮鸟中抽出的题数（保底预习新鸟）
 const MIN_IMAGE_QUESTIONS = 2 // 每局尽量保留的图片题数量
@@ -293,7 +294,7 @@ const QUESTION_TYPE_LABELS = {
   image: '看图识鸟',
 }
 
-// public 下的图片需带上 Vite base（部署到 GitHub Pages 时为 /zhijiu/）
+// public 下的图片需带上 Vite base（部署到 Gitee Pages 时为 /zhijiu/）
 // 同时对文件名（最后一个 / 之后的部分）做 encodeURIComponent，
 // 防止线上服务器不认中文 / 特殊字符路径。只编码文件名，不编码 / 或扩展名。
 function assetUrl(path) {
@@ -1097,7 +1098,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   useEffect(() => {
     if (!playing) return
     // 有真实音频时由 timeupdate 控制停止，这里只处理模拟声音的 2 秒提示
-    if (questions[qIndex]?.bird?.audioUrl) return undefined
+    if (questions[qIndex]?.bird?.audioConfig?.id) return undefined
     const timer = setTimeout(() => setPlaying(false), 2000)
     return () => clearTimeout(timer)
   }, [playing, qIndex, questions])
@@ -1137,6 +1138,8 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
 
   const isCorrect = selected === question.answerIndex
   const isLast = qIndex === questions.length - 1
+  // 该题的鸟是否标记为录音受限
+  const audioUnavailable = question.bird?.audioConfig?.unavailable === true
 
   // 选项布局：图片题固定田字格；文字题按最长选项字数决定田字格或单列
   const isImageQuestion = Boolean(question.optionImages)
@@ -1146,9 +1149,11 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   const useSingleColumn = longestOptionLength > 8
 
   function handlePlaySound() {
-    const audioUrl = question.bird?.audioUrl
-    // 暂无音频数据的题：沿用原来的模拟声音提示
-    if (!audioUrl) {
+    const config = question.bird?.audioConfig
+    // 录音受限：按钮已在 UI 上置灰，这里兜底拦截
+    if (config?.unavailable) return
+    // 尚未配置录音的题：沿用模拟声音提示
+    if (!config?.id) {
       if (playing) return
       setPlaying(true)
       setSoundToastKey(Date.now())
@@ -1159,9 +1164,17 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
     // 切题后旧音频可能还在，先停掉
     stopAudio()
 
+    const duration = config.duration ?? AUDIO_CLIP_SECONDS
+    const startAt = config.start ?? 0
+    const audioUrl = `${XENO_CANTO_BASE}/${config.id}/download`
     const audio = new Audio(audioUrl)
+    // 注意：不要设置 crossOrigin，xeno-canto 的响应不带 Access-Control-Allow-Origin，
+    // 一旦按 CORS 模式请求会直接被浏览器拦截；普通 <audio> 跨域播放不需要 CORS
+    audio.preload = 'auto'
     audioRef.current = audio
     let failed = false
+    // 停止播放的时间点，loadedmetadata 里按实际录音长度修正
+    let stopAt = startAt + duration
 
     const finish = () => {
       audio.pause()
@@ -1177,13 +1190,25 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
       setAudioErrorKey(Date.now())
     }
 
-    // 截取前 10 秒
+    // 起点控制：metadata 就绪后才能安全设置 currentTime / 计算终点
+    audio.addEventListener('loadedmetadata', () => {
+      if (config.fromEnd) {
+        // 从末尾倒数：只播最后 duration 秒
+        audio.currentTime = Math.max(audio.duration - duration, 0)
+        stopAt = audio.duration
+      } else {
+        audio.currentTime = Math.min(startAt, audio.duration || startAt)
+        stopAt = startAt + duration
+      }
+    })
+
+    // 终点控制：到达停止点立即暂停
     audio.addEventListener('timeupdate', () => {
-      if (audio.currentTime >= AUDIO_CLIP_SECONDS) finish()
+      if (audio.currentTime >= stopAt) finish()
     })
     audio.addEventListener('ended', finish)
     audio.addEventListener('error', () => {
-      fail(audio.error?.message ?? '无法加载音频资源（可能被 403 或 CORS 拦截）')
+      fail(audio.error?.message ?? '无法加载音频资源（可能被 403 或防盗链拦截）')
     })
 
     setPlaying(true)
@@ -1262,19 +1287,33 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
           </div>
         )}
 
-        {(question.type === 'sound' || question.type === 'composite') && (
-          <button
-            type="button"
-            onClick={handlePlaySound}
-            disabled={playing}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[13px] font-medium text-leaf-700 shadow-[0_4px_16px_rgba(31,35,40,0.04)] backdrop-blur-md transition-colors active:bg-white disabled:opacity-80"
-          >
-            <span aria-hidden="true" className="text-[15px] leading-none">
-              🔊
-            </span>
-            {playing ? '播放中...' : '播放鸟鸣声'}
-          </button>
-        )}
+        {(question.type === 'sound' || question.type === 'composite') &&
+          (audioUnavailable ? (
+            <div className="mt-4 flex items-start gap-3 rounded-2xl bg-[#f2f7f4] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
+              <span
+                aria-hidden="true"
+                className="mt-[2px] shrink-0 text-[15px] leading-none"
+              >
+                🎵
+              </span>
+              <p className="min-w-0 flex-1 text-[13px] leading-[1.7] text-leaf-800/85">
+                <span className="font-medium text-leaf-700">声音特征：</span>
+                {question.audio_text || question.question}
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handlePlaySound}
+              disabled={playing}
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[13px] font-medium text-leaf-700 shadow-[0_4px_16px_rgba(31,35,40,0.04)] backdrop-blur-md transition-colors active:bg-white disabled:opacity-80"
+            >
+              <span aria-hidden="true" className="text-[15px] leading-none">
+                🔊
+              </span>
+              {playing ? '播放中...' : '播放鸟鸣声'}
+            </button>
+          ))}
 
         <div
           className={
