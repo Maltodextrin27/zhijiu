@@ -27,6 +27,7 @@ function loadProgress() {
 }
 
 const QUESTIONS_PER_LEVEL = 10
+const AUDIO_CLIP_SECONDS = 10 // 试听截取时长：播放到 10 秒自动停止
 const PASS_THRESHOLD = 5 // 答对 ≥5 视为通过入门挑战，解锁进阶
 const NEW_BIRD_QUOTA = 4 // 每局优先从未点亮鸟中抽出的题数（保底预习新鸟）
 const MIN_IMAGE_QUESTIONS = 2 // 每局尽量保留的图片题数量
@@ -1062,33 +1063,56 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   const [selected, setSelected] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [soundToastKey, setSoundToastKey] = useState(0)
+  const [audioErrorKey, setAudioErrorKey] = useState(0)
   const [unlockBird, setUnlockBird] = useState(null)
   const [peekBird, setPeekBird] = useState(null)
   const [hintLevel, setHintLevel] = useState(0)
   const scrollRef = useRef(null)
   const correctRef = useRef(0)
+  const audioRef = useRef(null)
 
   const question = questions[qIndex]
   const answered = selected !== null
+
+  // 停止并释放当前音频（切题 / 离开答题页时调用）
+  function stopAudio() {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.pause()
+    audioRef.current = null
+    setPlaying(false)
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
     setHintLevel(0)
     setUnlockBird(null)
     setPeekBird(null)
+    stopAudio()
   }, [qIndex])
+
+  // 卸载时确保音频停止，避免继续播放
+  useEffect(() => () => stopAudio(), [])
 
   useEffect(() => {
     if (!playing) return
+    // 有真实音频时由 timeupdate 控制停止，这里只处理模拟声音的 2 秒提示
+    if (questions[qIndex]?.bird?.audioUrl) return undefined
     const timer = setTimeout(() => setPlaying(false), 2000)
     return () => clearTimeout(timer)
-  }, [playing])
+  }, [playing, qIndex, questions])
 
   useEffect(() => {
     if (!soundToastKey) return
     const timer = setTimeout(() => setSoundToastKey(0), 2400)
     return () => clearTimeout(timer)
   }, [soundToastKey])
+
+  useEffect(() => {
+    if (!audioErrorKey) return
+    const timer = setTimeout(() => setAudioErrorKey(0), 2400)
+    return () => clearTimeout(timer)
+  }, [audioErrorKey])
 
   // 防御：题目缺失时渲染回退界面，避免读取 undefined.question 导致整页白屏
   if (!question) {
@@ -1122,9 +1146,48 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   const useSingleColumn = longestOptionLength > 8
 
   function handlePlaySound() {
+    const audioUrl = question.bird?.audioUrl
+    // 暂无音频数据的题：沿用原来的模拟声音提示
+    if (!audioUrl) {
+      if (playing) return
+      setPlaying(true)
+      setSoundToastKey(Date.now())
+      return
+    }
     if (playing) return
+
+    // 切题后旧音频可能还在，先停掉
+    stopAudio()
+
+    const audio = new Audio(audioUrl)
+    audioRef.current = audio
+    let failed = false
+
+    const finish = () => {
+      audio.pause()
+      if (audioRef.current === audio) audioRef.current = null
+      setPlaying(false)
+    }
+
+    const fail = (message) => {
+      if (failed) return
+      failed = true
+      console.error(`[知啾] 音频加载失败：${audioUrl}`, message)
+      finish()
+      setAudioErrorKey(Date.now())
+    }
+
+    // 截取前 10 秒
+    audio.addEventListener('timeupdate', () => {
+      if (audio.currentTime >= AUDIO_CLIP_SECONDS) finish()
+    })
+    audio.addEventListener('ended', finish)
+    audio.addEventListener('error', () => {
+      fail(audio.error?.message ?? '无法加载音频资源（可能被 403 或 CORS 拦截）')
+    })
+
     setPlaying(true)
-    setSoundToastKey(Date.now())
+    audio.play().catch((error) => fail(error?.message ?? '播放被浏览器阻止'))
   }
 
   function handleNext() {
@@ -1442,6 +1505,14 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
 
       {peekBird && (
         <BirdPeekCard bird={peekBird} onClose={() => setPeekBird(null)} />
+      )}
+
+      {audioErrorKey > 0 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
+          <div className="animate-fade-in max-w-[340px] rounded-2xl bg-black/75 px-4 py-3 text-[13px] leading-[1.6] text-white">
+            该音频暂不可用
+          </div>
+        </div>
       )}
 
       {soundToastKey > 0 && (
@@ -1824,7 +1895,15 @@ function BirdModal({ bird, onClose, unlocked }) {
             </div>
           )}
           <div className="mt-3 h-px bg-leaf-700/10" />
-          <p className="mt-3 text-[12px] font-medium text-ink-soft">识别特征</p>
+          {bird.taxonomy?.order ? (
+            <p className="mt-3 text-[13px] leading-[1.6] text-ink-soft">
+              {[bird.taxonomy.order, bird.taxonomy.family, bird.taxonomy.genus]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ) : (
+            <p className="mt-3 text-[12px] font-medium text-ink-soft">识别特征</p>
+          )}
           <p className="mt-1.5 text-[14px] leading-[1.6] text-ink-soft">
             {bird.features}
           </p>

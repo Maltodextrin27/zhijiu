@@ -17,8 +17,6 @@ const baseLevels = [
         name: '麻雀',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/sparrow_cartoon.webp',
-        realImg: '/images/sparrow_real.webp',
         features:
           '脸颊白色但有一块黑斑，背部栗褐色带黑纹；几乎总在人类活动区成群出现，叫声"叽叽喳喳"。',
         questions: [
@@ -39,16 +37,15 @@ const baseLevels = [
         name: '珠颈斑鸠',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/dove_cartoon.webp',
-        realImg: '/images/dove_real.webp',
+        audioUrl: 'https://xeno-canto.org/839569/download',
         features:
-          '体形像鸽子，颈部有一圈布满白点的黑色羽带（"珍珠颈"）；叫声是反复、低沉的"咕咕—咕咕"，鸣叫时身体常伴随点头动作。',
+          '体形像鸽子，颈部有一圈布满白点的黑色羽带（"珍珠颈"）；叫声是反复、低沉的"咕咕—咕"，鸣叫时身体常伴随点头动作。',
         questions: [
           {
             id: 'dove-q1',
             type: 'sound',
             question:
-              '清晨窗外传来反复、低沉的"咕咕—咕咕"，节奏平稳，像鸽子在叫但更"钝"一些。最可能是：',
+              '清晨窗外传来反复、低沉的"咕咕—咕"，节奏平稳，像鸽子在叫但更"钝"一些。最可能是：',
             options: ['麻雀', '珠颈斑鸠', '乌鸫', '喜鹊'],
             answerIndex: 1,
             explanation:
@@ -61,8 +58,6 @@ const baseLevels = [
         name: '乌鸫',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/blackbird_cartoon.webp',
-        realImg: '/images/blackbird_real.webp',
         features:
           '通体黑色，但嘴是鲜明的黄色（雄鸟）或暗褐色（雌鸟/幼鸟），眼圈偏金黄；鸣声极其婉转多变，有"百舌鸟"之称。',
         questions: [
@@ -83,8 +78,6 @@ const baseLevels = [
         name: '白头鹎',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/bulbul_cartoon.webp',
-        realImg: '/images/bulbul_real.webp',
         features:
           '头顶后部有一块醒目的白色枕斑，像一小撮白发；体羽灰绿，翅缘带黄绿色；叫声洪亮清脆、复杂多变。',
         questions: [
@@ -105,8 +98,6 @@ const baseLevels = [
         name: '鹊鸲',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/magpierobin_cartoon.webp',
-        realImg: '/images/mapierobin_real.webp',
         features:
           '黑白相间，像小号的喜鹊，但尾巴常上翘。叫声极其清脆婉转，被称为"四喜鸟"。',
         questions: [
@@ -143,8 +134,6 @@ const baseLevels = [
         name: '白鹡鸰',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/wagtail_cartoon.webp',
-        realImg: '/images/wagtail_real.webp',
         features:
           '黑白灰配色干净利落，尾巴不停上下摆动；飞行呈波浪式，边飞边叫，声音清脆似"机灵-机灵-"。',
         questions: [
@@ -165,8 +154,6 @@ const baseLevels = [
         name: '喜鹊',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/magpie_cartoon.webp',
-        realImg: '/images/magpie_real.webp',
         features:
           '黑白分明，头、颈、胸黑色，腹部白色，翅上有白斑，尾长呈楔形；叫声响亮、粗哑、单调的"嘎嘎"声。',
         questions: [
@@ -187,8 +174,6 @@ const baseLevels = [
         name: '夜鹭',
         category: 'water',
         level: '入门',
-        cartoonImg: '/images/heron_cartoon.webp',
-        realImg: '/images/heron_real.webp',
         features:
           '体较粗胖、颈短，头顶至背部黑绿色带金属光泽；白天常缩脖静立水边，黄昏后活跃。',
         questions: [
@@ -209,8 +194,6 @@ const baseLevels = [
         name: '白鹭',
         category: 'water',
         level: '入门',
-        cartoonImg: '/images/egret_cartoon.webp',
-        realImg: '/images/egret_real.webp',
         features:
           '通体白色，体态修长，颈和腿都明显长于夜鹭；通常安静，受惊起飞时发出低沉、嘶哑的"呱——"声。',
         questions: [
@@ -231,8 +214,6 @@ const baseLevels = [
         name: '普通翠鸟',
         category: 'city',
         level: '入门',
-        cartoonImg: '/images/kingfisher_cartoon.webp',
-        realImg: '/images/kingfisher_real.webp',
         features:
           '嘴长而尖，背部羽毛闪亮蓝色，腹部橙色。常在水边疾飞，捕鱼高手。',
         questions: [
@@ -564,8 +545,10 @@ const BIRD_SLUG = {
   "短耳鸮": "duanerxiao",
 }
 const slugOf = (name) => BIRD_SLUG[name] ?? name
-const realImageOf = (name) => `/images/${slugOf(name)}.webp`
-const cartoonImageOf = (name) => `/images/${slugOf(name)}_cartoon.webp`
+// 图片统一走 Gitee Raw 直链（配合 index.html 的 no-referrer 绕过防盗链）
+const IMAGE_BASE = 'https://gitee.com/Maltodextrin27/zhijiu-images/raw/master'
+const realImageOf = (name) => `${IMAGE_BASE}/${slugOf(name)}.webp`
+const cartoonImageOf = (name) => `${IMAGE_BASE}/${slugOf(name)}_cartoon.webp`
 
 // 多形态显式配置：仅为本地已有的形态图片录入。
 // suffix 为空字符串时使用默认主图 realImg。未配置的鸟 forms 为空数组。
@@ -609,7 +592,7 @@ function formsOf(name) {
   const slug = slugOf(name)
   return config.map(({ label, suffix }) => ({
     label,
-    imageUrl: suffix ? `/images/${slug}${suffix}.webp` : realImageOf(name),
+    imageUrl: suffix ? `${IMAGE_BASE}/${slug}${suffix}.webp` : realImageOf(name),
     desc: `${label}形态`,
   }))
 }
@@ -795,6 +778,129 @@ const INTERNATIONAL_BIRD_NAMES = {
   短耳鸮: { englishName: 'Short-eared Owl', scientificName: 'Asio flammeus' },
 }
 
+// 分类学信息（目 / 科 / 属）；未列出的鸟不显示分类行，弹窗回退为「识别特征」标题
+const TAXONOMY_BY_BIRD = {
+  麻雀: { order: '雀形目', family: '雀科', genus: '麻雀属' },
+  乌鸫: { order: '雀形目', family: '鸫科', genus: '鸫属' },
+  珠颈斑鸠: { order: '鸽形目', family: '鸠鸽科', genus: '珠颈斑鸠属' },
+  白头鹎: { order: '雀形目', family: '鹎科', genus: '鹎属' },
+  白鹡鸰: { order: '雀形目', family: '鹡鸰科', genus: '鹡鸰属' },
+  喜鹊: { order: '雀形目', family: '鸦科', genus: '鹊属' },
+  普通翠鸟: { order: '佛法僧目', family: '翠鸟科', genus: '翠鸟属' },
+  鹊鸲: { order: '雀形目', family: '鹟科', genus: '鹊鸲属' },
+  戴胜: { order: '犀鸟目', family: '戴胜科', genus: '戴胜属' },
+  大山雀: { order: '雀形目', family: '山雀科', genus: '山雀属' },
+  红头长尾山雀: { order: '雀形目', family: '长尾山雀科', genus: '长尾山雀属' },
+  黑脸噪鹛: { order: '雀形目', family: '噪鹛科', genus: '噪鹛属' },
+  灰喜鹊: { order: '雀形目', family: '鸦科', genus: '灰喜鹊属' },
+  暗绿绣眼鸟: { order: '雀形目', family: '绣眼鸟科', genus: '绣眼鸟属' },
+  家燕: { order: '雀形目', family: '燕科', genus: '燕属' },
+  八哥: { order: '雀形目', family: '椋鸟科', genus: '八哥属' },
+  丝光椋鸟: { order: '雀形目', family: '椋鸟科', genus: '丝光椋鸟属' },
+  红嘴蓝鹊: { order: '雀形目', family: '鸦科', genus: '蓝鹊属' },
+  棕背伯劳: { order: '雀形目', family: '伯劳科', genus: '伯劳属' },
+  黄腹山雀: { order: '雀形目', family: '山雀科', genus: '黄腹山雀属' },
+  画眉: { order: '雀形目', family: '噪鹛科', genus: '噪鹛属' },
+  黑枕黄鹂: { order: '雀形目', family: '黄鹂科', genus: '黄鹂属' },
+  灰椋鸟: { order: '雀形目', family: '椋鸟科', genus: '丝光椋鸟属' },
+  金翅雀: { order: '雀形目', family: '燕雀科', genus: '金翅雀属' },
+  黑尾蜡嘴雀: { order: '雀形目', family: '燕雀科', genus: '蜡嘴雀属' },
+  金腰燕: { order: '雀形目', family: '燕科', genus: '金腰燕属' },
+  黑领椋鸟: { order: '雀形目', family: '椋鸟科', genus: '黑领椋鸟属' },
+  红耳鹎: { order: '雀形目', family: '鹎科', genus: '鹎属' },
+  领雀嘴鹎: { order: '雀形目', family: '鹎科', genus: '雀嘴鹎属' },
+  环颈雉: { order: '鸡形目', family: '雉科', genus: '雉属' },
+  大嘴乌鸦: { order: '雀形目', family: '鸦科', genus: '鸦属' },
+  棕头鸦雀: { order: '雀形目', family: '鸦雀科', genus: '棕头鸦雀属' },
+  银喉长尾山雀: { order: '雀形目', family: '长尾山雀科', genus: '长尾山雀属' },
+  松鸦: { order: '雀形目', family: '鸦科', genus: '松鸦属' },
+  白腰文鸟: { order: '雀形目', family: '梅花雀科', genus: '文鸟属' },
+  斑文鸟: { order: '雀形目', family: '梅花雀科', genus: '文鸟属' },
+  夜鹭: { order: '鹈形目', family: '鹭科', genus: '夜鹭属' },
+  白鹭: { order: '鹈形目', family: '鹭科', genus: '白鹭属' },
+  小鸊鷉: { order: '鸊鷉目', family: '鸊鷉科', genus: '小鸊鷉属' },
+  黑水鸡: { order: '鹤形目', family: '秧鸡科', genus: '黑水鸡属' },
+  绿头鸭: { order: '雁形目', family: '鸭科', genus: '鸭属' },
+  鸳鸯: { order: '雁形目', family: '鸭科', genus: '鸳鸯属' },
+  大白鹭: { order: '鹈形目', family: '鹭科', genus: '鹭属' },
+  普通鸬鹚: { order: '鲣鸟目', family: '鸬鹚科', genus: '鸬鹚属' },
+  白骨顶: { order: '鹤形目', family: '秧鸡科', genus: '骨顶属' },
+  斑嘴鸭: { order: '雁形目', family: '鸭科', genus: '鸭属' },
+  池鹭: { order: '鹈形目', family: '鹭科', genus: '池鹭属' },
+  苍鹭: { order: '鹈形目', family: '鹭科', genus: '鹭属' },
+  牛背鹭: { order: '鹈形目', family: '鹭科', genus: '牛背鹭属' },
+  中白鹭: { order: '鹈形目', family: '鹭科', genus: '鹭属' },
+  凤头鸊鷉: { order: '鸊鷉目', family: '鸊鷉科', genus: '鸊鷉属' },
+  白胸苦恶鸟: { order: '鹤形目', family: '秧鸡科', genus: '苦恶鸟属' },
+  灰头麦鸡: { order: '鸻形目', family: '鸻科', genus: '麦鸡属' },
+  凤头麦鸡: { order: '鸻形目', family: '鸻科', genus: '麦鸡属' },
+  红嘴鸥: { order: '鸻形目', family: '鸥科', genus: '棕头鸥属' },
+  黑翅长脚鹬: { order: '鸻形目', family: '反嘴鹬科', genus: '长脚鹬属' },
+  赤麻鸭: { order: '雁形目', family: '鸭科', genus: '麻鸭属' },
+  绿翅鸭: { order: '雁形目', family: '鸭科', genus: '鸭属' },
+  赤膀鸭: { order: '雁形目', family: '鸭科', genus: '鸭属' },
+  普通秋沙鸭: { order: '雁形目', family: '鸭科', genus: '秋沙鸭属' },
+  黄苇鳽: { order: '鹈形目', family: '鹭科', genus: '苇鳽属' },
+  纯色山鹪莺: { order: '雀形目', family: '扇尾莺科', genus: '鹪莺属' },
+  红尾水鸲: { order: '雀形目', family: '鹟科', genus: '红尾鸲属' },
+  琵嘴鸭: { order: '雁形目', family: '鸭科', genus: '鸭属' },
+  西伯利亚银鸥: { order: '鸻形目', family: '鸥科', genus: '鸥属' },
+  环颈鸻: { order: '鸻形目', family: '鸻科', genus: '弯嘴鸻属' },
+  金眶鸻: { order: '鸻形目', family: '鸻科', genus: '鸻属' },
+  长嘴剑鸻: { order: '鸻形目', family: '鸻科', genus: '鸻属' },
+  反嘴鹬: { order: '鸻形目', family: '反嘴鹬科', genus: '反嘴鹬属' },
+  白腰草鹬: { order: '鸻形目', family: '鹬科', genus: '鹬属' },
+  林鹬: { order: '鸻形目', family: '鹬科', genus: '鹬属' },
+  矶鹬: { order: '鸻形目', family: '鹬科', genus: '鹬属' },
+  中华攀雀: { order: '雀形目', family: '攀雀科', genus: '攀雀属' },
+  白冠燕尾: { order: '雀形目', family: '鹟科', genus: '燕尾属' },
+  北红尾鸲: { order: '雀形目', family: '鹟科', genus: '红尾鸲属' },
+  山斑鸠: { order: '鸽形目', family: '鸠鸽科', genus: '斑鸠属' },
+  大斑啄木鸟: { order: '鴷形目', family: '啄木鸟科', genus: '啄木鸟属' },
+  灰胸竹鸡: { order: '鸡形目', family: '雉科', genus: '竹鸡属' },
+  乌灰鸫: { order: '雀形目', family: '鸫科', genus: '鸫属' },
+  灰背鸫: { order: '雀形目', family: '鸫科', genus: '鸫属' },
+  白腹鸫: { order: '雀形目', family: '鸫科', genus: '鸫属' },
+  斑鸫: { order: '雀形目', family: '鸫科', genus: '鸫属' },
+  红胁蓝尾鸲: { order: '雀形目', family: '鹟科', genus: '鸲属' },
+  黄喉鹀: { order: '雀形目', family: '鹀科', genus: '鹀属' },
+  棕扇尾莺: { order: '雀形目', family: '扇尾莺科', genus: '扇尾莺属' },
+  北灰鹟: { order: '雀形目', family: '鹟科', genus: '鹟属' },
+  白腹蓝鹟: { order: '雀形目', family: '鹟科', genus: '蓝鹟属' },
+  鸲姬鹟: { order: '雀形目', family: '鹟科', genus: '姬鹟属' },
+  红尾伯劳: { order: '雀形目', family: '伯劳科', genus: '伯劳属' },
+  燕雀: { order: '雀形目', family: '燕雀科', genus: '燕雀属' },
+  灰鹡鸰: { order: '雀形目', family: '鹡鸰科', genus: '鹡鸰属' },
+  白鹇: { order: '鸡形目', family: '雉科', genus: '鹇属' },
+  灰树鹊: { order: '雀形目', family: '鸦科', genus: '树鹊属' },
+  栗背短脚鹎: { order: '雀形目', family: '鹎科', genus: '短脚鹎属' },
+  绿翅短脚鹎: { order: '雀形目', family: '鹎科', genus: '短脚鹎属' },
+  灰头鹀: { order: '雀形目', family: '鹀科', genus: '鹀属' },
+  三宝鸟: { order: '佛法僧目', family: '佛法僧科', genus: '三宝鸟属' },
+  白眉鹀: { order: '雀形目', family: '鹀科', genus: '鹀属' },
+  小鹀: { order: '雀形目', family: '鹀科', genus: '鹀属' },
+  黄眉柳莺: { order: '雀形目', family: '柳莺科', genus: '柳莺属' },
+  黄腰柳莺: { order: '雀形目', family: '柳莺科', genus: '柳莺属' },
+  极北柳莺: { order: '雀形目', family: '柳莺科', genus: '柳莺属' },
+  褐柳莺: { order: '雀形目', family: '柳莺科', genus: '柳莺属' },
+  黄雀: { order: '雀形目', family: '燕雀科', genus: '黄雀属' },
+  强脚树莺: { order: '雀形目', family: '树莺科', genus: '树莺属' },
+  斑姬啄木鸟: { order: '鴷形目', family: '啄木鸟科', genus: '姬啄木鸟属' },
+  星头啄木鸟: { order: '鴷形目', family: '啄木鸟科', genus: '啄木鸟属' },
+  棕脸鹟莺: { order: '雀形目', family: '树莺科', genus: '鹟莺属' },
+  红头穗鹛: { order: '雀形目', family: '林鹛科', genus: '穗鹛属' },
+  红隼: { order: '隼形目', family: '隼科', genus: '隼属' },
+  黑翅鸢: { order: '鹰形目', family: '鹰科', genus: '黑翅鸢属' },
+  凤头鹰: { order: '鹰形目', family: '鹰科', genus: '鹰属' },
+  斑头鸺鹠: { order: '鸮形目', family: '鸱鸮科', genus: '鸺鹠属' },
+  四声杜鹃: { order: '鹃形目', family: '杜鹃科', genus: '杜鹃属' },
+  大杜鹃: { order: '鹃形目', family: '杜鹃科', genus: '杜鹃属' },
+  普通鵟: { order: '鹰形目', family: '鹰科', genus: '鵟属' },
+  普通夜鹰: { order: '夜鹰目', family: '夜鹰科', genus: '夜鹰属' },
+  领角鸮: { order: '鸮形目', family: '鸱鸮科', genus: '角鸮属' },
+  短耳鸮: { order: '鸮形目', family: '鸱鸮科', genus: '耳鸮属' },
+}
+
 export const levelsData = baseLevels.map((level) => ({
   ...level,
   birds: level.birds.map((bird) => ({
@@ -805,6 +911,7 @@ export const levelsData = baseLevels.map((level) => ({
     activity: activityOf(bird.name),
     residency: residencyOf(bird.name),
     ...(INTERNATIONAL_BIRD_NAMES[bird.name] ?? {}),
+    taxonomy: TAXONOMY_BY_BIRD[bird.name],
     questions: [...bird.questions, ...(EXTRA_QUESTIONS[bird.id] ?? [])],
   })),
 }))
@@ -2727,6 +2834,7 @@ export const additionalBirds = ADDITIONAL_BIRD_LIST.map(
     activity: activityOf(name),
     residency: residencyOf(name),
     ...(INTERNATIONAL_BIRD_NAMES[name] ?? {}),
+    taxonomy: TAXONOMY_BY_BIRD[name],
     features: FEATURE_NOTES[name] ?? `${name}的识别要点与习性介绍即将补充，敬请期待。`,
     questions: QUESTION_BANK[name] ?? [],
   }),
