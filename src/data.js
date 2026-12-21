@@ -424,7 +424,7 @@ const EXTRA_QUESTIONS = {
 }
 
 // 鸟名 → 拼音文件名映射（GitHub Pages 对中文 URL 兼容差，统一用拼音命名）
-const BIRD_SLUG = {
+export const BIRD_SLUG = {
   "麻雀": "maque",
   "珠颈斑鸠": "zhujingbanjiu",
   "乌鸫": "wudong",
@@ -902,32 +902,33 @@ const TAXONOMY_BY_BIRD = {
   短耳鸮: { order: '鸮形目', family: '鸱鸮科', genus: '耳鸮属' },
 }
 
-// 鸟鸣音频配置（Xeno-canto 录音）：id 为 XC 编号，start 为起点秒数，
-// duration 为播放时长（默认 10 秒），fromEnd 为从录音末尾倒数，unavailable 表示该录音不可用
-const AUDIO_CONFIG_BY_BIRD = {
-  乌鸫: { id: '1180530', duration: 25 },
-  白头鹎: { id: '1195437' },
-  鹊鸲: { unavailable: true },
-  白鹡鸰: { id: '842823' },
-  喜鹊: { id: '790551' },
-  夜鹭: { id: '985906' },
-  白鹭: { id: '1174971' },
-  普通翠鸟: { id: '804554' },
-  大山雀: { id: '806892' },
-  黑脸噪鹛: { id: '1098658' },
-  红嘴蓝鹊: { id: '1098632' },
-  黄苇鳽: { id: '1145912', duration: 15, fromEnd: true },
-  白胸苦恶鸟: { id: '1049153' },
-  灰胸竹鸡: { id: '840817', start: 5 },
-  小鸊鷉: { id: '1101785' },
-  中华攀雀: { id: '1175015' },
-  红尾伯劳: { id: '1175009' },
-  大嘴乌鸦: { id: '824066' },
-  松鸦: { id: '841227' },
-  麻雀: { id: '804459' },
-  黑枕黄鹂: { unavailable: true },
-  画眉: { unavailable: true },
-}
+// 本地鸟鸣音频：文件放在 public/audio/<slug>.mp3，已是裁剪好的完整片段。
+// 新增录音后把鸟名加进 AUDIO_BIRDS 即可；未登记的鸟在答题页展示「声音特征」文字卡片。
+const AUDIO_BIRDS = new Set([
+  '乌鸫',
+  '白头鹎',
+  '白鹡鸰',
+  '喜鹊',
+  '夜鹭',
+  '白鹭',
+  '普通翠鸟',
+  '大山雀',
+  '黑脸噪鹛',
+  '红嘴蓝鹊',
+  '黄苇鳽',
+  '白胸苦恶鸟',
+  '灰胸竹鸡',
+  '小鸊鷉',
+  '中华攀雀',
+  '红尾伯劳',
+  '大嘴乌鸦',
+  '松鸦',
+  '麻雀',
+  '珠颈斑鸠',
+])
+
+const audioUrlOf = (name) =>
+  AUDIO_BIRDS.has(name) ? `/audio/${slugOf(name)}.mp3` : undefined
 
 export const levelsData = baseLevels.map((level) => ({
   ...level,
@@ -940,7 +941,7 @@ export const levelsData = baseLevels.map((level) => ({
     residency: residencyOf(bird.name),
     ...(INTERNATIONAL_BIRD_NAMES[bird.name] ?? {}),
     taxonomy: TAXONOMY_BY_BIRD[bird.name],
-    audioConfig: AUDIO_CONFIG_BY_BIRD[bird.name],
+    audioUrl: audioUrlOf(bird.name),
     questions: [...bird.questions, ...(EXTRA_QUESTIONS[bird.id] ?? [])],
   })),
 }))
@@ -2439,6 +2440,8 @@ const QUESTION_BANK = {
       question:
         '春夏季的林间，你先听到一种极其嘹亮、清脆的拉长音，再是带有三个音节且音调越来越高的口哨声，听起来极其像在喊“吃——大盘鸡！”。这声音属于？',
       options: ['四声杜鹃', '大山雀', '强脚树莺', '画眉'],
+      audio_text:
+        '嘹亮清脆的一长音加三声上扬口哨，听起来极像在喊“吃——大盘鸡！”，是春夏山林最标志性的背景声。',
       answerIndex: 2,
       explanation:
         '强脚树莺的叫声是春夏山林最典型的 BGM 之一。虽然它极难见到，全身暗褐色，躲在灌丛里，但这哨音无人不知。而冬季则是和无变化的虫鸣一般。',
@@ -2567,6 +2570,8 @@ const QUESTION_BANK = {
       question:
         '初夏的山林里，传来极其响亮、节奏均匀的四声一度叫声，听起来像在喊“光棍好苦”或“种豆苞谷”。这是哪种鸟的叫声？',
       options: ['四声杜鹃', '大杜鹃', '强脚树莺', '画眉'],
+      audio_text:
+        '四声一度的均匀哨音，像“光棍好苦”或“种豆苞谷”，响亮而有节奏，藏在树冠里只闻其声。',
       answerIndex: 0,
       explanation:
         '四声杜鹃的名字来源于它极其标准的四音节叫声。它们通常藏在茂密的树冠里，只闻其声，难见其影。',
@@ -2578,6 +2583,8 @@ const QUESTION_BANK = {
       type: 'sound',
       question: '在公园里，你听到一阵非常熟悉的、两声一度的“布谷——布谷——”声。这是哪种鸟在叫？',
       options: ['四声杜鹃', '大杜鹃', '珠颈斑鸠', '大山雀'],
+      audio_text:
+        '两声一度的“布谷——布谷——”，圆润低沉，是初夏最具辨识度的声音。',
       answerIndex: 1,
       explanation:
         '大杜鹃也就是我们常说的“布谷鸟”。它的声音就是标准的“布谷”双音节。民间传说它们在催促农民播种。',
@@ -2611,6 +2618,7 @@ const QUESTION_BANK = {
       question:
         '夏天的夜晚，在郊外的林间，传来一阵极其连续、快速、像机枪扫射一样的“biubiubiubiubiubiu”声，持续很久都不停。这是哪种鸟？',
       options: ['普通夜鹰', '斑头鸺鹠', '大鹰鹃', '领角鸮'],
+      audio_text: '连续、快速、像机枪扫射一样的“biubiu”声，可整夜不停。',
       answerIndex: 0,
       explanation:
         '普通夜鹰的叫声像极了机关枪，常整夜鸣叫。白天它们像一段干枯的树枝一样趴在树干或林地上，伪装极高。',
@@ -2632,6 +2640,8 @@ const QUESTION_BANK = {
       question:
         '夜晚的小区或公园里，传来一阵低沉、缓慢、间隔几秒的“呜——”声，像是有谁在吹闷声口哨。这大概率是哪种猫头鹰在叫？',
       options: ['斑头鸺鹠', '领角鸮', '普通夜鹰', '四声杜鹃'],
+      audio_text:
+        '低沉、缓慢、间隔几秒的“呜——”声，像有人在吹闷声口哨，常在夜晚的小区响起。',
       answerIndex: 1,
       explanation:
         '领角鸮的叫声是低沉的单音或双音，非常有规律。它们其实就生活在城市公园甚至小区的大树上，只是晚上才出来活动。',
@@ -2866,7 +2876,7 @@ export const additionalBirds = ADDITIONAL_BIRD_LIST.map(
     residency: residencyOf(name),
     ...(INTERNATIONAL_BIRD_NAMES[name] ?? {}),
     taxonomy: TAXONOMY_BY_BIRD[name],
-    audioConfig: AUDIO_CONFIG_BY_BIRD[name],
+    audioUrl: audioUrlOf(name),
     features: FEATURE_NOTES[name] ?? `${name}的识别要点与习性介绍即将补充，敬请期待。`,
     questions: QUESTION_BANK[name] ?? [],
   }),

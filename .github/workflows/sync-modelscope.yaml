@@ -1,0 +1,49 @@
+name: Sync to ModelScope
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: # 支持手动触发
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies & Build
+        run: |
+          npm install
+          npm run build
+          # 在 dist 中创建一个占位文件，防止魔搭因缺少配置而拒绝
+          touch dist/.keep
+
+      - name: Push to ModelScope Studio
+        env:
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+        run: |
+          cd dist
+          git init
+          git add .
+          git commit -m "Deploy to ModelScope: ${{ github.sha }}"
+          git branch -M master
+          # 使用 Token 进行 HTTPS 认证推送
+          git remote add origin https://oauth2:${MODELSCOPE_TOKEN}@www.modelscope.cn/studios/Maltoextrin27/zhijiu.git
+          git push -f origin master
+
+      - name: Trigger ModelScope Deployment
+        env:
+          MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
+        run: |
+          # 等待推送完成后，调用 API 触发部署
+          sleep 5
+          curl -X POST "https://modelscope.cn/openapi/v1/studios/Maltoextrin27/zhijiu/deploy" \
+            -H "Authorization: Bearer ${MODELSCOPE_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{}'

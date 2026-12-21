@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { levelsData, allBirds, quizBirdsByLevel } from './data.js'
+import { levelsData, allBirds, quizBirdsByLevel, BIRD_SLUG } from './data.js'
+import {
+  addUserImages,
+  compressImageToDataUrl,
+  deleteUserImage,
+  getAllUserImages,
+  getBirdUserImages,
+  isMemoryMode,
+  updateUserImage,
+} from './userBirdImageDB.js'
 
 // 图鉴数据源 = 10 种关卡鸟 + 109 种名录鸟（共 119 种）
 const ALL_BIRDS = allBirds
@@ -27,8 +36,6 @@ function loadProgress() {
 }
 
 const QUESTIONS_PER_LEVEL = 10
-const AUDIO_CLIP_SECONDS = 10 // 试听默认时长（audioConfig.duration 可覆盖）
-const XENO_CANTO_BASE = 'https://xeno-canto.org' // Xeno-canto 录音直链前缀
 const PASS_THRESHOLD = 5 // 答对 ≥5 视为通过入门挑战，解锁进阶
 const NEW_BIRD_QUOTA = 4 // 每局优先从未点亮鸟中抽出的题数（保底预习新鸟）
 const MIN_IMAGE_QUESTIONS = 2 // 每局尽量保留的图片题数量
@@ -578,6 +585,116 @@ function SwitchIcon({ className = '' }) {
   )
 }
 
+function SearchIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </svg>
+  )
+}
+
+function CheckIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M5 12.5l4.5 4.5L19 7" />
+    </svg>
+  )
+}
+
+function ChevronDownIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M6 9.5l6 6 6-6" />
+    </svg>
+  )
+}
+
+function UploadIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 15.5V4" />
+      <path d="M7.5 8.5L12 4l4.5 4.5" />
+      <path d="M4 15.5v2.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2.5" />
+    </svg>
+  )
+}
+
+function TrashIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M4 7h16" />
+      <path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7" />
+      <path d="M6.5 7l.8 11.2A2 2 0 0 0 9.3 20h5.4a2 2 0 0 0 2-1.8L17.5 7" />
+      <path d="M10 11v5M14 11v5" />
+    </svg>
+  )
+}
+
+function GalleryIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <circle cx="8.5" cy="10" r="1.4" />
+      <path d="M4.5 17.5l4.5-4 3 2.5 3.5-3.5 4 4.5" />
+    </svg>
+  )
+}
+
 // 活动时间图标：内联 SVG，24×24 线描，缩小时不丢线
 function DayIcon({ className = '' }) {
   return (
@@ -1047,7 +1164,7 @@ function AboutPage({ onBack }) {
               图片来源：本项目的鸟类实拍图部分来自 eBird（Macaulay Library），部分由本人及朋友拍摄和分享，仅用于非商业性的课程练习与展示。如需引用或商用，请自行联系原始版权所有者。
             </p>
             <p>
-              声音来源：鸟鸣录音均来自 Xeno-canto 网站，遵循 CC BY-NC-SA 4.0 协议。为适配练习需求，音频在引用时已进行截取剪辑。原始录音的版权归各位录音师所有。
+              声音来源：本项目已收录的鸟鸣录音均下载自 Xeno-canto 网站，遵循 CC BY-NC-SA 4.0 协议。为适配练习与网页加载，原始录音已进行截取、压缩等剪辑处理，并以本地音频文件形式存放于本项目中，仅用于非商业课程练习；原始录音版权归各位录音师所有。部分录音受限的鸟种暂不提供音频，仅以文字描述声音特征。
             </p>
             <p>
               致谢：感谢 eBird 与 Xeno-canto 提供的开放资源，以及所有录音师和摄影师的无私分享。
@@ -1063,7 +1180,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   const [qIndex, setQIndex] = useState(0)
   const [selected, setSelected] = useState(null)
   const [playing, setPlaying] = useState(false)
-  const [soundToastKey, setSoundToastKey] = useState(0)
+  const [audioFailed, setAudioFailed] = useState(false)
   const [audioErrorKey, setAudioErrorKey] = useState(0)
   const [unlockBird, setUnlockBird] = useState(null)
   const [peekBird, setPeekBird] = useState(null)
@@ -1089,25 +1206,12 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
     setHintLevel(0)
     setUnlockBird(null)
     setPeekBird(null)
+    setAudioFailed(false)
     stopAudio()
   }, [qIndex])
 
   // 卸载时确保音频停止，避免继续播放
   useEffect(() => () => stopAudio(), [])
-
-  useEffect(() => {
-    if (!playing) return
-    // 有真实音频时由 timeupdate 控制停止，这里只处理模拟声音的 2 秒提示
-    if (questions[qIndex]?.bird?.audioConfig?.id) return undefined
-    const timer = setTimeout(() => setPlaying(false), 2000)
-    return () => clearTimeout(timer)
-  }, [playing, qIndex, questions])
-
-  useEffect(() => {
-    if (!soundToastKey) return
-    const timer = setTimeout(() => setSoundToastKey(0), 2400)
-    return () => clearTimeout(timer)
-  }, [soundToastKey])
 
   useEffect(() => {
     if (!audioErrorKey) return
@@ -1138,8 +1242,8 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
 
   const isCorrect = selected === question.answerIndex
   const isLast = qIndex === questions.length - 1
-  // 该题的鸟是否标记为录音受限
-  const audioUnavailable = question.bird?.audioConfig?.unavailable === true
+  // 没有本地录音（受限鸟），或音频加载失败时，改用「声音特征」文字卡片
+  const audioUnavailable = !question.bird?.audioUrl || audioFailed
 
   // 选项布局：图片题固定田字格；文字题按最长选项字数决定田字格或单列
   const isImageQuestion = Boolean(question.optionImages)
@@ -1149,32 +1253,23 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
   const useSingleColumn = longestOptionLength > 8
 
   function handlePlaySound() {
-    const config = question.bird?.audioConfig
-    // 录音受限：按钮已在 UI 上置灰，这里兜底拦截
-    if (config?.unavailable) return
-    // 尚未配置录音的题：沿用模拟声音提示
-    if (!config?.id) {
-      if (playing) return
-      setPlaying(true)
-      setSoundToastKey(Date.now())
+    // 再点一次 = 停止
+    if (playing) {
+      stopAudio()
       return
     }
-    if (playing) return
+
+    const audioUrl = question.bird?.audioUrl
+    // 没有本地录音的题不渲染按钮，这里兜底静默返回
+    if (!audioUrl) return
 
     // 切题后旧音频可能还在，先停掉
     stopAudio()
 
-    const duration = config.duration ?? AUDIO_CLIP_SECONDS
-    const startAt = config.start ?? 0
-    const audioUrl = `${XENO_CANTO_BASE}/${config.id}/download`
     const audio = new Audio(audioUrl)
-    // 注意：不要设置 crossOrigin，xeno-canto 的响应不带 Access-Control-Allow-Origin，
-    // 一旦按 CORS 模式请求会直接被浏览器拦截；普通 <audio> 跨域播放不需要 CORS
     audio.preload = 'auto'
     audioRef.current = audio
     let failed = false
-    // 停止播放的时间点，loadedmetadata 里按实际录音长度修正
-    let stopAt = startAt + duration
 
     const finish = () => {
       audio.pause()
@@ -1187,28 +1282,14 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
       failed = true
       console.error(`[知啾] 音频加载失败：${audioUrl}`, message)
       finish()
+      // 文件缺失或解码失败时，回退成文字卡片
+      setAudioFailed(true)
       setAudioErrorKey(Date.now())
     }
 
-    // 起点控制：metadata 就绪后才能安全设置 currentTime / 计算终点
-    audio.addEventListener('loadedmetadata', () => {
-      if (config.fromEnd) {
-        // 从末尾倒数：只播最后 duration 秒
-        audio.currentTime = Math.max(audio.duration - duration, 0)
-        stopAt = audio.duration
-      } else {
-        audio.currentTime = Math.min(startAt, audio.duration || startAt)
-        stopAt = startAt + duration
-      }
-    })
-
-    // 终点控制：到达停止点立即暂停
-    audio.addEventListener('timeupdate', () => {
-      if (audio.currentTime >= stopAt) finish()
-    })
     audio.addEventListener('ended', finish)
     audio.addEventListener('error', () => {
-      fail(audio.error?.message ?? '无法加载音频资源（可能被 403 或防盗链拦截）')
+      fail(audio.error?.message ?? '无法加载本地音频文件')
     })
 
     setPlaying(true)
@@ -1305,13 +1386,12 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
             <button
               type="button"
               onClick={handlePlaySound}
-              disabled={playing}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[13px] font-medium text-leaf-700 shadow-[0_4px_16px_rgba(31,35,40,0.04)] backdrop-blur-md transition-colors active:bg-white disabled:opacity-80"
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[13px] font-medium text-leaf-700 shadow-[0_4px_16px_rgba(31,35,40,0.04)] backdrop-blur-md transition-colors active:bg-white"
             >
               <span aria-hidden="true" className="text-[15px] leading-none">
-                🔊
+                {playing ? '⏸' : '🔊'}
               </span>
-              {playing ? '播放中...' : '播放鸟鸣声'}
+              {playing ? '播放中...（点击停止）' : '播放鸟鸣声'}
             </button>
           ))}
 
@@ -1554,14 +1634,6 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
         </div>
       )}
 
-      {soundToastKey > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-24 z-40 flex justify-center px-4">
-          <div className="animate-fade-in max-w-[340px] rounded-2xl bg-black/75 px-4 py-3 text-[13px] leading-[1.6] text-white">
-            🔊 [模拟声音]：
-            {question.audio_text || '短促连续的叽叽喳喳声（未来此处接入真实音频）'}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -1580,6 +1652,7 @@ function DexPage({ onBack, unlocked, onReset }) {
   const [activeBird, setActiveBird] = useState(null)
   const [toastKey, setToastKey] = useState(0)
   const [tab, setTab] = useState('all')
+  const [galleryOpen, setGalleryOpen] = useState(false)
 
   const visibleBirds = ALL_BIRDS.filter((bird) => {
     if (tab === 'all') return true
@@ -1638,7 +1711,7 @@ function DexPage({ onBack, unlocked, onReset }) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-3">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-28 pt-3">
         <p className="text-[12px] leading-[1.6] text-ink-soft">
           答对题目即可点亮卡片，点击已点亮的鸟可以查看详情。
         </p>
@@ -1709,6 +1782,24 @@ function DexPage({ onBack, unlocked, onReset }) {
             请先答对题目解锁
           </div>
         </div>
+      )}
+
+      {/* 右下角悬浮入口：相对手机界面容器定位，桌面居中预览时也贴在手机框右下角 */}
+      <button
+        type="button"
+        onClick={() => setGalleryOpen(true)}
+        aria-label="打开我的图库"
+        className="absolute bottom-6 right-5 z-40 flex items-center gap-2 rounded-full bg-[#2e4f4a] px-4 py-3 text-[13px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(46,79,74,0.55)] transition-transform active:scale-[0.97]"
+      >
+        <GalleryIcon className="h-4 w-4" />
+        我的图库
+      </button>
+
+      {galleryOpen && (
+        <BirdGalleryModal
+          onClose={() => setGalleryOpen(false)}
+          unlocked={unlocked}
+        />
       )}
 
       {activeBird && (
@@ -1795,23 +1886,186 @@ function BirdPeekCard({ bird, onClose }) {
 
 function BirdModal({ bird, onClose, unlocked }) {
   const [mode, setMode] = useState('cartoon')
+  // 顶部形态标签：只负责切换官方形态，不参与轮播
   const [activeFormIndex, setActiveFormIndex] = useState(0)
+  // 轮播位置：0 = 当前官方形态图，1..n = 我的上传
+  const [slideIndex, setSlideIndex] = useState(0)
   const [isClosing, setIsClosing] = useState(false)
+  // 本地上传图（IndexedDB），依次追加在官方形态图之后
+  const [userImages, setUserImages] = useState([])
+  const [uploading, setUploading] = useState(false)
+  const [notice, setNotice] = useState('')
+  const fileInputRef = useRef(null)
+  const noticeTimerRef = useRef(null)
 
-  // 换鸟时重置到默认形态
+  // 换鸟时重置到默认形态与官方图，并读取该鸟在 IndexedDB 中的本地图片
   useEffect(() => {
+    let cancelled = false
     setActiveFormIndex(0)
-  }, [bird.id])
+    setSlideIndex(0)
+    setUserImages([])
+    getBirdUserImages(bird.name).then((list) => {
+      if (!cancelled) setUserImages(list)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [bird.name])
 
-  const currentForm = bird.forms?.[activeFormIndex]
+  // 卸载时清掉提示定时器
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+    }
+  }, [])
+
+  // 无多形态配置的鸟视为一张默认官方图
+  const officialForms =
+    bird.forms?.length > 0 ? bird.forms : [{ label: '', imageUrl: undefined }]
+  const currentForm = officialForms[activeFormIndex] ?? officialForms[0]
   const formLabel = currentForm?.label ?? ''
   const formImageUrl = currentForm?.imageUrl
+  const userImageCount = userImages.length
+  // 轮播序列：第 0 张为当前官方形态图，后续为用户上传图
+  const totalSlides = 1 + userImageCount
+  const safeIndex = Math.min(slideIndex, totalSlides - 1)
+  const isUserSlide = safeIndex > 0
+  const currentUserImage = isUserSlide ? userImages[safeIndex - 1] : null
+  // 只有存在用户上传图时才显示左右翻页按钮
+  const showPager = userImageCount > 0
   const label = mode === 'cartoon' ? '手绘图' : '实拍图'
   const isUnlocked = unlocked?.has?.(bird.id)
+
+  const showNotice = (text) => {
+    setNotice(text)
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = setTimeout(() => setNotice(''), 2600)
+  }
+
   const handleClose = () => {
     if (isClosing) return
     setIsClosing(true)
     setTimeout(onClose, 200)
+  }
+
+  const goToSlide = (index) => {
+    setSlideIndex(((index % totalSlides) + totalSlides) % totalSlides)
+  }
+
+  const showPrevSlide = () => {
+    if (showPager) goToSlide(safeIndex - 1)
+  }
+
+  const showNextSlide = () => {
+    if (showPager) goToSlide(safeIndex + 1)
+  }
+
+  // 点击形态标签：只切换官方形态图，并把轮播拉回第 0 张
+  const handleFormChange = (index) => {
+    setActiveFormIndex(index)
+    setSlideIndex(0)
+  }
+
+  // 选择文件后：压缩 → 写入图库（绑定当前鸟种与形态）→ 回读数据库并翻到新图
+  const handleFiles = async (fileList) => {
+    const picked = Array.from(fileList ?? [])
+    // Windows 上部分图片 file.type 为空，按扩展名兜底识别
+    const files = picked.filter(
+      (file) =>
+        file.type.startsWith('image/') ||
+        /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name ?? ''),
+    )
+    console.info('[详情] 选择文件', {
+      birdName: bird.name,
+      total: picked.length,
+      accepted: files.length,
+      detail: picked.map((file) => ({
+        name: file.name,
+        type: file.type || '(空)',
+        size: file.size,
+      })),
+    })
+    if (files.length === 0) {
+      showNotice('没有识别到图片文件，请重新选择')
+      return
+    }
+
+    const startIndex = 1 + userImageCount
+    setUploading(true)
+    const records = []
+    let failed = 0
+    try {
+      for (let i = 0; i < files.length; i += 1) {
+        try {
+          const dataUrl = await compressImageToDataUrl(files[i])
+          const addedAt = Date.now() + i
+          records.push({
+            id: `${addedAt}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+            birdName: bird.name,
+            formLabel,
+            imageType: 'real',
+            dataUrl,
+            addedAt,
+          })
+        } catch (error) {
+          failed += 1
+          console.error('[详情] 单张图片压缩失败', files[i].name, error)
+        }
+      }
+
+      if (records.length > 0) {
+        await addUserImages(records)
+      }
+
+      // 以数据库为准重新读取该鸟的图片
+      const list = await getBirdUserImages(bird.name)
+      const saved = list.filter((item) =>
+        records.some((record) => record.id === item.id),
+      ).length
+      console.info('[详情] 上传后回读数据库', {
+        birdName: bird.name,
+        records: records.length,
+        saved,
+        stored: list.length,
+      })
+      setUserImages(list)
+      if (saved > 0) {
+        // 自动翻到刚上传的第一张
+        setSlideIndex(Math.min(startIndex, list.length))
+      }
+      if (isMemoryMode()) {
+        showNotice('本地存储不可用（隐私模式？），图片仅保留在当前页面')
+      } else if (saved < records.length) {
+        showNotice(`有 ${records.length - saved} 张未保存成功，请查看控制台`)
+      } else if (failed > 0) {
+        showNotice(`已保存 ${saved} 张，${failed} 张无法读取`)
+      }
+    } catch (error) {
+      console.error('[详情] 上传流程失败', error)
+      showNotice(`上传失败：${error?.message ?? '未知错误'}`)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const handleFileChange = (event) => {
+    handleFiles(event.target.files)
+    // 清空 value，保证再次选择同一张图也能触发 change
+    event.target.value = ''
+  }
+
+  const handleDeleteCurrent = async () => {
+    if (!currentUserImage) return
+    if (!window.confirm('确定删除这张本地图片吗？')) return
+    await deleteUserImage(currentUserImage.id)
+    const next = userImages.filter((image) => image.id !== currentUserImage.id)
+    setUserImages(next)
+    // 删除后停在相邻图；删完自动回到官方图
+    setSlideIndex(Math.min(safeIndex, next.length))
+  }
+
+  const handleSwitchClick = () => {
+    setMode((prev) => (prev === 'cartoon' ? 'real' : 'cartoon'))
   }
 
   return (
@@ -1845,7 +2099,7 @@ function BirdModal({ bird, onClose, unlocked }) {
                 key={`${form.label}-${form.imageUrl}`}
                 type="button"
                 aria-pressed={activeFormIndex === index}
-                onClick={() => setActiveFormIndex(index)}
+                onClick={() => handleFormChange(index)}
                 className={`rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors ${
                   activeFormIndex === index
                     ? 'bg-[#e8f5e9] text-leaf-800'
@@ -1859,25 +2113,103 @@ function BirdModal({ bird, onClose, unlocked }) {
         )}
 
         <div className="relative aspect-square w-full overflow-hidden bg-transparent">
-          <BirdImage
-            key={`${bird.id}-${mode}-${activeFormIndex}`}
-            bird={bird}
-            prefer={mode}
-            formImageUrl={formImageUrl}
-            alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
-            className="h-full w-full animate-fade-in bg-white/60 object-cover"
-          />
+          {isUserSlide ? (
+            <img
+              key={currentUserImage?.id}
+              src={currentUserImage?.dataUrl}
+              alt={`${bird.name} — 我的上传 ${safeIndex}`}
+              className="h-full w-full animate-fade-in bg-white/60 object-contain"
+            />
+          ) : (
+            <BirdImage
+              key={`${bird.id}-${mode}-${activeFormIndex}`}
+              bird={bird}
+              prefer={mode}
+              formImageUrl={formImageUrl}
+              alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
+              className="h-full w-full animate-fade-in bg-white/60 object-cover"
+            />
+          )}
 
-          <button
-            type="button"
-            onClick={() =>
-              setMode((prev) => (prev === 'cartoon' ? 'real' : 'cartoon'))
-            }
-            className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
-          >
-            <SwitchIcon className="h-3.5 w-3.5" />
-            切换为{mode === 'real' ? '手绘图' : '实拍图'}
-          </button>
+          {/* 有用户上传图时才显示左右翻页箭头；箭头只翻图，不改变形态 */}
+          {showPager && (
+            <>
+              <button
+                type="button"
+                onClick={showPrevSlide}
+                aria-label="上一张"
+                className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/75 text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.14)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
+              >
+                <ArrowLeftIcon className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={showNextSlide}
+                aria-label="下一张"
+                className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/75 text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.14)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
+              >
+                <ArrowLeftIcon className="h-4 w-4 rotate-180" />
+              </button>
+            </>
+          )}
+
+          {/* 翻到用户上传图时，在图片左上角给出轻量页码指示 */}
+          {isUserSlide && (
+            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-black/45 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+              我的上传 {safeIndex}/{userImageCount}
+            </div>
+          )}
+
+          {/* 提示条放在底部操作栏上方，避免遮挡右上角关闭按钮与左右翻页箭头 */}
+          {notice && (
+            <div className="pointer-events-none absolute inset-x-3 bottom-16 z-20 flex justify-center">
+              <div className="animate-fade-in max-w-full rounded-2xl bg-black/70 px-3 py-1.5 text-center text-[11px] leading-[1.5] text-white">
+                {notice}
+              </div>
+            </div>
+          )}
+
+          {/* 底部操作栏：左侧上传本地图片，右侧切换实拍/手绘或删除当前上传图 */}
+          <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              aria-busy={uploading}
+              className="flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:bg-white active:bg-white disabled:opacity-60"
+            >
+              <UploadIcon className="h-3.5 w-3.5" />
+              {uploading ? '上传中…' : '+ 上传我的图片'}
+            </button>
+            {isUserSlide ? (
+              <button
+                type="button"
+                onClick={handleDeleteCurrent}
+                className="flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-2 text-[12px] font-medium text-danger shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
+              >
+                <TrashIcon className="h-3.5 w-3.5" />
+                删除当前图
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSwitchClick}
+                className="flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
+              >
+                <SwitchIcon className="h-3.5 w-3.5" />
+                切换为{mode === 'real' ? '手绘图' : '实拍图'}
+              </button>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={handleFileChange}
+          />
         </div>
 
         <div className="px-5 pb-5 pt-4">
@@ -1957,6 +2289,542 @@ function BirdModal({ bird, onClose, unlocked }) {
           <CloseIcon className="h-4 w-4" />
         </button>
       </div>
+    </div>
+  )
+}
+
+// 鸟种选择器分类（与图鉴分类一致，不含「已点亮」）
+const PICKER_CATEGORIES = [
+  { id: 'all', label: '全部' },
+  { id: 'city', label: '城市林地' },
+  { id: 'water', label: '水边湿地' },
+  { id: 'forest', label: '林地山野' },
+  { id: 'raptor', label: '猛禽夜行' },
+]
+
+// 拼音首字母匹配：把 slug 切成「汉字个数」个音节，判断前若干音节首字母是否与输入一致
+// 例：红嘴蓝鹊 slug=hongzuilanque，hzlq 可切分为 hong|zui|lan|que
+function matchesPinyinInitials(slug, syllableCount, query) {
+  if (!slug || !query || query.length > syllableCount) return false
+  if (!/^[a-z]+$/.test(query)) return false
+
+  const canSplitMemo = new Map()
+  const canSplit = (start, parts) => {
+    if (parts === 0) return start === slug.length
+    const remaining = slug.length - start
+    if (remaining < parts || remaining > parts * 6) return false
+    const key = `${start}-${parts}`
+    if (canSplitMemo.has(key)) return canSplitMemo.get(key)
+    let ok = false
+    for (let len = 1; len <= 6 && start + len <= slug.length; len += 1) {
+      const segment = slug.slice(start, start + len)
+      if (!/[aeiouüv]/.test(segment)) continue
+      if (canSplit(start + len, parts - 1)) {
+        ok = true
+        break
+      }
+    }
+    canSplitMemo.set(key, ok)
+    return ok
+  }
+
+  const walkMemo = new Map()
+  const walk = (start, index) => {
+    if (index === query.length) return canSplit(start, syllableCount - index)
+    if (slug[start] !== query[index]) return false
+    const key = `${start}-${index}`
+    if (walkMemo.has(key)) return walkMemo.get(key)
+    let ok = false
+    for (let len = 1; len <= 6 && start + len <= slug.length; len += 1) {
+      const segment = slug.slice(start, start + len)
+      if (!/[aeiouüv]/.test(segment)) continue
+      if (walk(start + len, index + 1)) {
+        ok = true
+        break
+      }
+    }
+    walkMemo.set(key, ok)
+    return ok
+  }
+
+  return walk(0, 0)
+}
+
+// 匹配中文名 / 英文名 / 完整拼音片段 / 拼音首字母
+function birdMatchesKeyword(bird, keyword) {
+  if (!keyword) return true
+  const name = bird.name ?? ''
+  if (name.includes(keyword)) return true
+  const english = (bird.englishName ?? bird.scientificName ?? '').toLowerCase()
+  if (english.includes(keyword)) return true
+  const slug = BIRD_SLUG[name] ?? ''
+  if (slug.includes(keyword)) return true
+  return matchesPinyinInitials(slug, name.length, keyword)
+}
+
+// 移动端友好的鸟种选择器：底部抽屉 + 搜索 + 分类筛选
+function BirdPickerSheet({ value, unlocked, onSelect, onClose }) {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('all')
+  const keyword = query.trim().toLowerCase()
+  const isLit = (bird) => (unlocked?.has?.(bird.id) ? 0 : 1)
+
+  // 有关键词时忽略分类筛选，保证 119 种鸟都能被搜到
+  const matched = ALL_BIRDS.filter((bird) => {
+    if (keyword) return birdMatchesKeyword(bird, keyword)
+    if (category === 'all') return true
+    return bird.category === category
+  })
+
+  const rankOf = (bird) => {
+    if (!keyword) return 0
+    if (bird.name === keyword) return 0
+    if (bird.name.startsWith(keyword)) return 1
+    if (bird.name.includes(keyword)) return 2
+    return 3
+  }
+
+  // 空搜索时优先「已点亮」，其余按中文名排序
+  const results = [...matched].sort(
+    (a, b) =>
+      rankOf(a) - rankOf(b) ||
+      isLit(a) - isLit(b) ||
+      a.name.localeCompare(b.name, 'zh-Hans-CN'),
+  )
+
+  return (
+    <div
+      className="fixed inset-0 z-[90] flex flex-col items-center justify-end bg-black/40 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="选择鸟种"
+        className="animate-fade-in flex h-[75vh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-[#f5f8f6]/95 shadow-[0_-18px_50px_-20px_rgba(31,35,40,0.35)] backdrop-blur-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ink/15" />
+
+        <header className="flex shrink-0 items-center gap-2 px-5 pb-2 pt-3">
+          <h2 className="flex-1 text-[16px] font-semibold tracking-[0.04em] text-leaf-700">
+            选择鸟种
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭选择鸟种"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/70 text-ink-soft shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:text-ink active:bg-white"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="shrink-0 px-5">
+          <div className="flex items-center gap-2 rounded-2xl bg-white/85 px-3 py-2 shadow-[0_4px_16px_rgba(31,35,40,0.05)]">
+            <SearchIcon className="h-4 w-4 shrink-0 text-ink-soft" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="搜索中文名 / 英文名 / 拼音"
+              autoFocus
+              className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-soft/70"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="清空搜索"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink/5 text-ink-soft"
+              >
+                <CloseIcon className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="hide-scrollbar mt-3 flex shrink-0 gap-2 overflow-x-auto px-5 pb-1">
+          {PICKER_CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={category === item.id}
+              onClick={() => setCategory(item.id)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                category === item.id
+                  ? 'bg-[#e8f5e9] text-leaf-800'
+                  : 'bg-white/60 text-ink-soft hover:bg-white/80'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="hide-scrollbar mt-2 flex-1 overflow-y-auto px-3 pb-8">
+          <button
+            type="button"
+            onClick={() => onSelect('')}
+            className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors ${
+              value ? 'hover:bg-white/60' : 'bg-[#e8f5e9]'
+            }`}
+          >
+            <span className="flex-1 text-[13px] text-ink-soft">未指定鸟种</span>
+            {value ? (
+              <span className="text-[11px] text-ink-soft/70">清除选择</span>
+            ) : (
+              <CheckIcon className="h-4 w-4 text-leaf-700" />
+            )}
+          </button>
+
+          <div className="my-1 h-px bg-leaf-700/5" />
+
+          {results.length === 0 ? (
+            <p className="py-10 text-center text-[13px] text-ink-soft">
+              没有找到匹配的鸟种
+            </p>
+          ) : (
+            results.map((bird) => {
+              const selected = bird.name === value
+              return (
+                <button
+                  key={bird.id}
+                  type="button"
+                  onClick={() => onSelect(bird.name)}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors ${
+                    selected ? 'bg-[#e8f5e9]' : 'hover:bg-white/60'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-ink">
+                      {bird.name}
+                    </p>
+                    <p className="truncate text-[11px] text-ink-soft">
+                      {bird.englishName || bird.scientificName || '—'} ·{' '}
+                      {CATEGORY_LABEL[bird.category] ?? '其他'}
+                    </p>
+                  </div>
+                  {selected && (
+                    <CheckIcon className="h-4 w-4 shrink-0 text-leaf-700" />
+                  )}
+                </button>
+              )
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// 图库图片类型选项：实拍 / 手绘
+const IMAGE_TYPE_OPTIONS = [
+  { value: 'real', label: '实拍' },
+  { value: 'cartoon', label: '手绘' },
+]
+
+// 我的图库：批量上传本地图片，逐张整理所属鸟种、形态、实拍/手绘类型，或删除
+function BirdGalleryModal({ onClose, unlocked }) {
+  const [images, setImages] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
+  const [notice, setNotice] = useState('')
+  // 正在整理鸟种的图片 id（打开底部选择器）
+  const [pickerImageId, setPickerImageId] = useState(null)
+  const fileInputRef = useRef(null)
+  const noticeTimerRef = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getAllUserImages().then((list) => {
+      if (cancelled) return
+      setImages(list)
+      setLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+    }
+  }, [])
+
+  const showNotice = (text) => {
+    setNotice(text)
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = setTimeout(() => setNotice(''), 2400)
+  }
+
+  const handleFiles = async (fileList) => {
+    const picked = Array.from(fileList ?? [])
+    // Windows 上部分图片（avif/heic/无扩展注册）的 file.type 为空，需按扩展名兜底
+    const files = picked.filter(
+      (file) =>
+        file.type.startsWith('image/') ||
+        /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name ?? ''),
+    )
+    console.info('[图库] 选择文件', {
+      total: picked.length,
+      accepted: files.length,
+      detail: picked.map((file) => ({
+        name: file.name,
+        type: file.type || '(空)',
+        size: file.size,
+      })),
+    })
+    if (files.length === 0) {
+      showNotice('没有识别到图片文件，请重新选择')
+      return
+    }
+
+    setUploading(true)
+    const records = []
+    let failed = 0
+    try {
+      for (let i = 0; i < files.length; i += 1) {
+        try {
+          const dataUrl = await compressImageToDataUrl(files[i])
+          const addedAt = Date.now() + i
+          records.push({
+            id: `${addedAt}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+            birdName: '',
+            formLabel: '',
+            imageType: 'real',
+            dataUrl,
+            addedAt,
+          })
+        } catch (error) {
+          failed += 1
+          console.error('[图库] 单张图片压缩失败', files[i].name, error)
+        }
+      }
+
+      if (records.length > 0) {
+        await addUserImages(records)
+      }
+
+      // 不依赖内存状态：重新从 IndexedDB 读取一次并刷新列表
+      const list = await getAllUserImages()
+      console.info('[图库] 上传后回读数据库', {
+        records: records.length,
+        stored: list.length,
+        ids: records.map((record) => record.id),
+      })
+      setImages(list)
+
+      const saved = list.filter((item) =>
+        records.some((record) => record.id === item.id),
+      ).length
+      if (isMemoryMode()) {
+        showNotice('本地存储不可用（隐私模式？），图片仅保留在当前页面')
+      } else if (saved < records.length) {
+        showNotice(`有 ${records.length - saved} 张未保存成功，请查看控制台`)
+      } else if (failed > 0) {
+        showNotice(`已保存 ${saved} 张，${failed} 张无法读取`)
+      } else {
+        showNotice(`已上传 ${saved} 张，可在下方整理分类`)
+      }
+    } catch (error) {
+      console.error('[图库] 上传流程失败', error)
+      showNotice(`上传失败：${error?.message ?? '未知错误'}`)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const handleFileChange = (event) => {
+    handleFiles(event.target.files)
+    event.target.value = ''
+  }
+
+  // 分类修改：先本地更新界面，再写回 IndexedDB
+  const patchImage = (id, patch) => {
+    setImages((prev) =>
+      prev.map((image) => (image.id === id ? { ...image, ...patch } : image)),
+    )
+    updateUserImage(id, patch)
+  }
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('确定删除这张图片吗？')) return
+    await deleteUserImage(id)
+    setImages((prev) => prev.filter((image) => image.id !== id))
+  }
+
+  const formOptionsOf = (birdName) =>
+    BIRDS_BY_NAME.get(birdName)?.forms?.map((form) => form.label) ?? []
+
+  return (
+    <div className="fixed inset-0 z-[80] flex items-stretch justify-center bg-[#1f2328]/45 backdrop-blur-[2px] sm:items-center sm:p-6">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="我的图库"
+        className="animate-fade-in relative flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-[#f5f8f6] sm:h-[calc(100dvh-3rem)] sm:max-h-[900px] sm:rounded-[2rem] sm:shadow-[0_28px_70px_-24px_rgba(46,79,74,0.4)]"
+      >
+        <header className="flex shrink-0 items-center gap-2 bg-[#f7f9f8]/80 px-4 py-3 shadow-[0_1px_0_rgba(46,79,74,0.05)] backdrop-blur-xl">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[18px] font-semibold tracking-[0.06em] text-leaf-700">
+              我的图库
+            </h2>
+            <p className="mt-0.5 text-[11px] text-ink-soft">
+              仅保存在本机浏览器 · 共 {images.length} 张
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭我的图库"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/70 text-ink-soft shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:text-ink active:bg-white"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="shrink-0 px-5 pt-4">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            aria-busy={uploading}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2e4f4a] px-4 py-3 text-[13px] font-medium text-white shadow-[0_8px_20px_-10px_rgba(46,79,74,0.6)] transition-colors hover:bg-[#223d39] active:scale-[0.99] disabled:opacity-60"
+          >
+            <UploadIcon className="h-4 w-4" />
+            {uploading ? '上传中…' : '批量上传图片'}
+          </button>
+        </div>
+
+        <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto px-5 pb-8 pt-3">
+          {loading ? (
+            <p className="mt-10 text-center text-[13px] text-ink-soft">加载中…</p>
+          ) : images.length === 0 ? (
+            <div className="mt-12 flex flex-col items-center gap-3 px-6 text-center">
+              <GalleryIcon className="h-10 w-10 text-leaf-500/40" />
+              <p className="text-[13px] leading-[1.7] text-ink-soft">
+                还没有上传图片。点上方按钮批量上传，
+                <br />
+                上传后可在这里整理鸟种、形态与实拍/手绘类型。
+              </p>
+            </div>
+          ) : (
+            images.map((image) => {
+              const formOptions = formOptionsOf(image.birdName)
+              const imageType = image.imageType ?? 'real'
+              return (
+                <div
+                  key={image.id}
+                  className="flex gap-3 rounded-2xl bg-white/80 p-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]"
+                >
+                  <img
+                    src={image.dataUrl}
+                    alt={`${image.birdName || '未指定鸟种'}上传图`}
+                    className="h-[104px] w-[104px] shrink-0 rounded-xl bg-white object-cover"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPickerImageId(image.id)}
+                      aria-label="所属鸟种"
+                      className="flex w-full items-center gap-1.5 rounded-lg bg-leaf-50 px-2 py-1.5 text-left transition-colors hover:bg-white/70"
+                    >
+                      <span
+                        className={`min-w-0 flex-1 truncate text-[12px] ${
+                          image.birdName ? 'text-ink' : 'text-ink-soft'
+                        }`}
+                      >
+                        {image.birdName || '未指定鸟种'}
+                      </span>
+                      <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
+                    </button>
+
+                    <select
+                      value={formOptions.includes(image.formLabel) ? image.formLabel : ''}
+                      onChange={(event) =>
+                        patchImage(image.id, { formLabel: event.target.value })
+                      }
+                      disabled={formOptions.length === 0}
+                      aria-label="形态"
+                      className="w-full rounded-lg bg-leaf-50 px-2 py-1.5 text-[12px] text-ink outline-none disabled:opacity-50"
+                    >
+                      <option value="">默认形态</option>
+                      {formOptions.map((optionLabel) => (
+                        <option key={optionLabel} value={optionLabel}>
+                          {optionLabel}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex overflow-hidden rounded-lg bg-leaf-50">
+                        {IMAGE_TYPE_OPTIONS.map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() =>
+                              patchImage(image.id, { imageType: option.value })
+                            }
+                            aria-pressed={imageType === option.value}
+                            className={`px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              imageType === option.value
+                                ? 'bg-[#e8f5e9] text-leaf-800'
+                                : 'text-ink-soft'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(image.id)}
+                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-danger transition-colors hover:bg-danger-subtle"
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" />
+                        删除
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+        />
+
+        {notice && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-6">
+            <div className="animate-fade-in rounded-full bg-black/70 px-4 py-2 text-[12px] text-white">
+              {notice}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {pickerImageId && (
+        <BirdPickerSheet
+          value={
+            images.find((image) => image.id === pickerImageId)?.birdName ?? ''
+          }
+          unlocked={unlocked}
+          onSelect={(birdName) => {
+            // 切换鸟种时清空原形态，避免形态不属于新鸟种
+            patchImage(pickerImageId, { birdName, formLabel: '' })
+            setPickerImageId(null)
+          }}
+          onClose={() => setPickerImageId(null)}
+        />
+      )}
     </div>
   )
 }
