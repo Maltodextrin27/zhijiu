@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { levelsData, allBirds, quizBirdsByLevel, BIRD_SLUG } from './data.js'
 import {
   addUserImages,
@@ -827,6 +827,31 @@ function HomePage({
   const [heroOpen, setHeroOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [heroVisible, setHeroVisible] = useState(true)
+  // 序列：标题日历翻走 → 小鸟在标题原位接管 → 小鸟结束 → 标题翻回
+  const [titleHidden, setTitleHidden] = useState(false)
+  const [birdRun, setBirdRun] = useState(0)
+  const firstRunRef = useRef(true)
+
+  const handleTitleTap = () => setTitleHidden(true)
+  const handleSequenceDone = useCallback(() => setTitleHidden(false), [])
+
+  // 标题翻走后放鸟；标题在场时安排下一次自动播放（首屏快、之后 8~15 秒）
+  useEffect(() => {
+    if (titleHidden) {
+      // 标题翻面约 560ms，走到约 43% 时小鸟就开始翻入，两者短暂交叉不空档
+      const timer = window.setTimeout(
+        () => setBirdRun((value) => value + 1),
+        240,
+      )
+      return () => window.clearTimeout(timer)
+    }
+    const delay = firstRunRef.current
+      ? 1000
+      : 8000 + Math.random() * 7000
+    firstRunRef.current = false
+    const timer = window.setTimeout(() => setTitleHidden(true), delay)
+    return () => window.clearTimeout(timer)
+  }, [titleHidden])
 
   const refreshHero = () => {
     if (refreshing) return
@@ -916,8 +941,26 @@ function HomePage({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-end gap-3">
-                <h1 className="logo-title whitespace-nowrap text-leaf-700">
-                  知啾
+                <h1
+                  role="button"
+                  tabIndex={0}
+                  aria-label="知啾，点击让小鸟登场"
+                  onClick={handleTitleTap}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      handleTitleTap()
+                    }
+                  }}
+                  className="logo-title logo-title-tap cursor-pointer whitespace-nowrap text-leaf-700"
+                >
+                  <span
+                    className={`logo-flip-card ${
+                      titleHidden ? 'is-flipped' : ''
+                    }`}
+                  >
+                    知啾
+                  </span>
                 </h1>
                 <p className="mb-1 text-[12px] font-semibold leading-[1.3] tracking-[0.04em] text-[#555555]">
                   杭州常见鸟类
@@ -937,6 +980,9 @@ function HomePage({
               </p>
             </div>
           </div>
+
+          {/* 小鸟在「知啾」原位接管舞台，结束后通知标题翻回 */}
+          <PeekingBird run={birdRun} onDone={handleSequenceDone} />
         </header>
 
         {heroBird && (
@@ -1100,6 +1146,396 @@ function HomePage({
           onClose={() => setHeroOpen(false)}
           unlocked={unlocked}
         />
+      )}
+    </>
+  )
+}
+
+// 首页标题区的探头小鸟彩蛋：只从有手绘图的鸟里抽，绝不回退实拍图
+const PEEK_BIRDS = ALL_BIRDS.filter((bird) => bird.cartoonImg)
+// 运行时验证过、确实能加载的手绘图鸟 id（首屏优先用它，避免第一只就 404）
+const peekVerifiedIds = new Set()
+// 运行时确认加载失败的手绘图鸟 id（之后不再抽到）
+const peekFailedIds = new Set()
+// 单次最多试探多少只鸟的手绘图，超过就暂时隐藏彩蛋，避免死循环
+const PEEK_MAX_ATTEMPTS = 10
+
+// 排查日志：确认可选池不是只剩 1 只
+console.log(
+  'cartoonPool length:',
+  PEEK_BIRDS.length,
+  PEEK_BIRDS.map((bird) => bird.name),
+)
+
+// 闲庭信步：雉科、秧鸡科、鸠鸽科、鸥科
+const STROLL_BIRD_NAMES = new Set([
+  '环颈雉',
+  '灰胸竹鸡',
+  '白鹇',
+  '黑水鸡',
+  '白骨顶',
+  '骨顶鸡',
+  '白胸苦恶鸟',
+  '珠颈斑鸠',
+  '山斑鸠',
+])
+// 鸥类与鸠鸽同款踱步（红嘴鸥、西伯利亚银鸥等），按科 + 名称兜底
+const STROLL_FAMILIES = new Set(['鸠鸽科', '鸥科'])
+// 鸻鹬类统一并入小跑（按科判定，避开鸭科 / 鸊鷉科 / 鸥科）
+const TROT_FAMILIES = new Set(['鸻科', '鹬科', '反嘴鹬科'])
+
+// 按鸟种类型映射彩蛋行为（顺序即优先级：先排除麻雀，再逐类判定）
+function getBirdBehavior(bird) {
+  const name = bird?.name ?? ''
+  // 1. 麻雀固定原地跳动，不能被「雀」规则捕获
+  if (name === '麻雀') return 'hop'
+  // 2. 闲庭信步：雉科 / 秧鸡科 / 鸠鸽科，以及鸥科（鸥类与鸠鸽完全同款）
+  //    必须排在鸻鹬 trot 之前，鸥属于鸻形目，不能被按目/科误判成小跑
+  if (STROLL_BIRD_NAMES.has(name)) return 'stroll'
+  if (STROLL_FAMILIES.has(bird?.taxonomy?.family)) return 'stroll'
+  if (name.includes('鸥')) return 'stroll'
+  // 3. 小跑 / 快步走：白鹡鸰、乌鸫，以及全部鸻鹬类
+  if (name === '白鹡鸰' || name === '乌鸫') return 'trot'
+  if (TROT_FAMILIES.has(bird?.taxonomy?.family)) return 'trot'
+  // 5. 游过：鸊鷉类
+  if (name.includes('鸊鷉')) return 'swim'
+  // 6. 鸭科踱步（含鸳鸯、各类秋沙鸭 / 麻鸭）
+  if (name.includes('鸭') || name === '鸳鸯') return 'waddle'
+  // 4. 只探头：鹭 / 鳽，以及猛禽夜行
+  if (name.includes('鹭') || name.includes('鳽')) return 'probe'
+  if (bird?.category === 'raptor') return 'probe'
+  if (/隼|鸢|鹰|鵟|鸮|鸺鹠|夜鹰/.test(name)) return 'probe'
+  // 2. 侧边反复探头：雀 / 莺 / 鹟 / 绣眼
+  if (
+    name.includes('雀') ||
+    name.includes('莺') ||
+    name.includes('鹟') ||
+    name.includes('绣眼')
+  ) {
+    return 'peek'
+  }
+  // 7. 其余鸟类
+  return 'hop'
+}
+
+// 各行为的默认体型与动画时长；后续可按鸟种覆盖
+const BEHAVIOR_PRESETS = {
+  hop: { size: 46, duration: 2400 },
+  peek: { size: 44, duration: 2200 },
+  trot: { size: 40, duration: 2400 },
+  stroll: { size: 46, duration: 4400 },
+  probe: { size: 42, duration: 6800 },
+  swim: { size: 44, duration: 3400 },
+  waddle: { size: 48, duration: 3200 },
+}
+
+// 入场翻页时长（需与 index.css 的 bird-page-in 一致）：翻转这段时间里行为动画必须待机
+const PEEK_ENTER_MS = 560
+
+// 被点一下的四种离开节奏（时长需与 index.css 的 .bird-flee-* 保持一致）
+const FLEE_PRESETS = {
+  dash: 420, // 默认：朝更近的舞台边界快速窜走
+  forward: 640, // 鸭 / 秧鸡 / 雉类：稍微加速继续向前
+  swim: 540, // 鸊鷉：向前游走，保持轻快
+  calm: 900, // 鹭 / 猛禽：从容缩回
+}
+
+// 活动边界：左=「知啾」原位的舞台左缘，右=「杭」字前（与 CSS 的 --peek-travel 一致）
+const PEEK_TRAVEL_FALLBACK = 62
+
+// 每只鸟可覆盖的体型 / 行为，后续按鸟种补条目即可，组件逻辑不用动
+const PEEK_BIRD_PROFILES = {
+  // 示例：麻雀: { size: 38, behavior: 'hop' },
+}
+
+// 首页观感偏小：整体放大到 1.18 倍。只放大容器宽高，镜像仍只写在内层 img 上
+const PEEK_SIZE_SCALE = 1.18
+// 舞台左缘到「杭州常见鸟类」的「杭」字前的可用轨道宽度（px）
+const PEEK_TRACK_WIDTH = 110
+
+const peekProfileOf = (bird) => {
+  const override = PEEK_BIRD_PROFILES[bird?.name] ?? {}
+  const behavior = override.behavior ?? getBirdBehavior(bird)
+  const preset = BEHAVIOR_PRESETS[behavior]
+  const size = Math.round((override.size ?? preset.size) * PEEK_SIZE_SCALE)
+  return {
+    behavior,
+    ...preset,
+    ...override,
+    size,
+    // 鸟变大后可用位移相应收窄，右边界依旧停在「杭」字前
+    travel: Math.max(PEEK_TRACK_WIDTH - size, 32),
+  }
+}
+
+// 首屏使用：只在已验证可加载的鸟里挑
+function pickVerifiedPeekBird(excludeId = null) {
+  const pool = PEEK_BIRDS.filter(
+    (item) =>
+      peekVerifiedIds.has(item.id) &&
+      item.id !== excludeId &&
+      !peekFailedIds.has(item.id),
+  )
+  if (pool.length === 0) return null
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
+// 日常换鸟：从「所有有手绘图且未失败」的池子里随机，排除当前这只
+function pickPoolBird(excludeId = null) {
+  const usable = PEEK_BIRDS.filter((item) => !peekFailedIds.has(item.id))
+  if (usable.length === 0) return null
+  const others = usable.filter((item) => item.id !== excludeId)
+  const pool = others.length > 0 ? others : usable
+  const next = pool[Math.floor(Math.random() * pool.length)]
+  console.log('[彩蛋] pool.length:', usable.length, '→ 下一只:', next?.name)
+  return next
+}
+
+// run 变化表示一次序列开始；onDone 在小鸟退场完成后通知标题翻回
+function PeekingBird({ run = 0, onDone }) {
+  // 有缓存时直接命中，避免每次挂载都重新探测
+  const [bird, setBird] = useState(() => pickVerifiedPeekBird())
+  const [visible, setVisible] = useState(false)
+  const [giveUp, setGiveUp] = useState(false)
+  const [hopKey, setHopKey] = useState(0)
+  // 每次出场递增，让动作层重新挂载、动画从头播放
+  const [seq, setSeq] = useState(0)
+  // 点击吓跑：{ dir: 'left'|'right', mode: 'dash'|'forward'|'swim'|'calm', x } ，null 表示不在逃跑
+  const [fleeing, setFleeing] = useState(null)
+  const stageRef = useRef(null)
+  // 行为层：用来读「当前走到了哪」，判断离哪个舞台边界更近
+  const actRef = useRef(null)
+  const timersRef = useRef([])
+  // 事件回调里读最新鸟，避免闭包拿到旧值
+  const birdRef = useRef(bird)
+  useEffect(() => {
+    birdRef.current = bird
+  }, [bird])
+
+  // 清掉当前序列的全部定时器，点击逃跑时要立刻接管
+  const clearTimers = () => {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer))
+    timersRef.current = []
+  }
+
+  // 预加载探测：随机顺序试手绘图，成功即缓存；失败静默跳过，最多试 10 只
+  const probeForBird = ({ excludeId = null } = {}) =>
+    new Promise((resolve) => {
+      const order = [...PEEK_BIRDS]
+        .filter(
+          (item) =>
+            item.id !== excludeId &&
+            !peekVerifiedIds.has(item.id) &&
+            !peekFailedIds.has(item.id),
+        )
+        .sort(() => Math.random() - 0.5)
+        .slice(0, PEEK_MAX_ATTEMPTS)
+      let position = 0
+      const step = () => {
+        if (position >= order.length) {
+          resolve(null)
+          return
+        }
+        const candidate = order[position]
+        position += 1
+        const image = new Image()
+        image.onload = () => {
+          peekVerifiedIds.add(candidate.id)
+          resolve(candidate)
+        }
+        image.onerror = () => {
+          step()
+        }
+        image.src = assetUrl(candidate.cartoonImg)
+      }
+      step()
+    })
+
+  // 没有任何可用手绘图时先探测；连续失败则暂时隐藏
+  useEffect(() => {
+    if (bird || giveUp) return undefined
+    let cancelled = false
+    probeForBird().then((found) => {
+      if (cancelled) return
+      if (found) setBird(found)
+      else setGiveUp(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [bird, giveUp])
+
+  // 一次序列：抽鸟 → 出场 → 行为动画播完 → 淡出 → 通知标题翻回
+  useEffect(() => {
+    if (!run) return undefined
+    const current = birdRef.current
+    const next = pickPoolBird(current?.id ?? null) ?? current
+    if (!next) {
+      onDone?.()
+      return undefined
+    }
+    const profile = peekProfileOf(next)
+    setGiveUp(false)
+    setFleeing(null)
+    setSeq((value) => value + 1)
+    setHopKey(0)
+    setBird(next)
+    setVisible(false)
+
+    clearTimers()
+    // 只留一帧左右的间隔让隐藏态先落地，紧接着就开始翻入，不再空等
+    const enterDelay = 30
+    timersRef.current.push(window.setTimeout(() => setVisible(true), enterDelay))
+    // 翻入（PEEK_ENTER_MS）先单独走完，之后行为动画才开始，翻出也顺延同样的时间
+    const hideAt = enterDelay + PEEK_ENTER_MS + profile.duration
+    timersRef.current.push(window.setTimeout(() => setVisible(false), hideAt))
+    // 小鸟翻出消失后，标题紧接着翻回来
+    timersRef.current.push(window.setTimeout(() => onDone?.(), hideAt + 140))
+    return clearTimers
+  }, [run, onDone])
+
+  // 活动边界横向宽度：「知啾」原位左缘 → 「杭」字前（读 CSS 变量，读不到用兜底值）
+  const readStageTravel = () => {
+    const stage = stageRef.current
+    const raw = stage
+      ? window.getComputedStyle(stage).getPropertyValue('--peek-travel')
+      : ''
+    const value = parseFloat(raw)
+    return Number.isFinite(value) && value > 0 ? value : PEEK_TRAVEL_FALLBACK
+  }
+
+  // 行为层当前的水平位移，即小鸟离「知啾」原位走了多远
+  const readTravelProgress = () => {
+    const el = actRef.current
+    if (!el) return 0
+    const matrix = window.getComputedStyle(el).transform
+    if (!matrix || matrix === 'none') return 0
+    try {
+      return new DOMMatrixReadOnly(matrix).m41 || 0
+    } catch {
+      return 0
+    }
+  }
+
+  // 点击小鸟：按行为决定离开方式，方向与距离都以舞台的活动边界为准
+  const handleFlee = (event) => {
+    event.stopPropagation()
+    if (!visible || fleeing || !bird) return
+    const profile = peekProfileOf(bird)
+    const travel = readStageTravel()
+    const progress = Math.min(Math.max(readTravelProgress(), 0), travel)
+    const leftDist = progress
+    const rightDist = travel - progress
+
+    let dir = leftDist <= rightDist ? 'left' : 'right'
+    let mode = 'dash'
+    if (profile.behavior === 'waddle' || profile.behavior === 'stroll') {
+      // 鸭 / 秧鸡 / 雉类：不判断左右，稍微加速继续向前，从「杭」前离开
+      dir = 'right'
+      mode = 'forward'
+    } else if (profile.behavior === 'swim') {
+      // 鸊鷉：继续向前，保持轻快的速度感
+      dir = 'right'
+      mode = 'swim'
+    } else if (profile.behavior === 'probe') {
+      // 鹭 / 猛禽：不慌乱，从容缩回「知啾」那一侧
+      dir = 'left'
+      mode = 'calm'
+    }
+
+    // 指到边界再略微越界，保证完全离开舞台可见范围
+    const overshoot = 26
+    const x =
+      dir === 'right' ? travel - progress + overshoot : -(progress + overshoot)
+
+    clearTimers()
+    setFleeing({ dir, mode, x })
+    const duration = FLEE_PRESETS[mode]
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setVisible(false)
+        timersRef.current.push(window.setTimeout(() => onDone?.(), 140))
+      }, duration + 30),
+    )
+  }
+
+  // 手绘图加载失败：记为失败并静默换一只
+  const handleImageError = () => {
+    const current = birdRef.current
+    if (!current) return
+    peekVerifiedIds.delete(current.id)
+    peekFailedIds.add(current.id)
+    const next = pickPoolBird(current.id)
+    if (!next) return
+    setSeq((value) => value + 1)
+    setHopKey(0)
+    setBird(next)
+  }
+
+  const profile = bird ? peekProfileOf(bird) : null
+  // 逃跑方向决定手绘图的朝向：向左逃就要朝左，不能倒着走
+  const facingLeft = fleeing?.dir === 'left'
+
+  return (
+    <>
+      {bird && !giveUp && (
+        <div className="pointer-events-none absolute left-6 top-9 z-20">
+          <div
+            ref={stageRef}
+            onClick={handleFlee}
+            className={`bird-peek-stage -m-1.5 block p-1.5 ${
+              visible
+                ? 'is-visible pointer-events-auto cursor-pointer opacity-100'
+                : 'pointer-events-none opacity-0'
+            } ${fleeing ? `is-fleeing bird-flee-${fleeing.mode}` : ''}`}
+            style={{
+              width: profile.size,
+              height: profile.size,
+              // 命中区域比图片大 6px，手机上更好点
+              boxSizing: 'content-box',
+              // 放大后按鸟宽收窄位移，右边界仍停在「杭」字前
+              '--peek-travel': `${profile.travel}px`,
+              ...(fleeing ? { '--flee-x': `${fleeing.x}px` } : {}),
+            }}
+          >
+            <span
+              key={`${seq}-${bird.id}`}
+              ref={actRef}
+              className={`bird-action bird-act-${profile.behavior} block h-full w-full`}
+              // 翻入期间行为动画待机，等翻转落定才开始走动，避免位移把翻转盖掉
+              style={{ animationDelay: `${PEEK_ENTER_MS}ms` }}
+            >
+              {/* 中层翻页层：只负责 3D 翻转与透明度，位置与镜像都不在这里 */}
+              <span
+                className="bird-action bird-page block h-full w-full"
+                style={{
+                  '--page-out-delay': `${PEEK_ENTER_MS + profile.duration - 450}ms`,
+                }}
+              >
+                <span
+                  key={hopKey}
+                  className={`block h-full w-full ${hopKey > 0 ? 'bird-hop' : ''}`}
+                >
+                  <img
+                    src={assetUrl(bird.cartoonImg)}
+                    alt=""
+                    draggable={false}
+                    loading="lazy"
+                    onError={handleImageError}
+                    className="h-full w-full border-0 object-contain"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      boxShadow: 'none',
+                      // 镜像只作用在最内层图片上：默认朝右，向左逃时翻成朝左
+                      transform: facingLeft ? 'scaleX(1)' : 'scaleX(-1)',
+                    }}
+                  />
+                </span>
+              </span>
+            </span>
+          </div>
+        </div>
       )}
     </>
   )
@@ -1598,7 +2034,7 @@ function QuizPage({ questions, level, onBack, onFinish, onCorrect, unlocked }) {
 
       {unlockBird && (
         <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/45 p-5">
-          <div className="animate-fade-in w-full max-w-[360px] overflow-hidden rounded-3xl bg-white shadow-[0_20px_60px_-20px_rgba(31,61,42,0.6)]">
+          <div className="unlock-stamp unlock-sheen relative w-full max-w-[360px] overflow-hidden rounded-3xl bg-white shadow-[0_20px_60px_-20px_rgba(31,61,42,0.6)]">
             <div className="bg-gradient-to-b from-leaf-50 to-white px-5 pb-5 pt-6 text-center">
               <span className="text-[28px] leading-none">🎉</span>
               <p className="mt-2 text-[15px] font-semibold text-leaf-700">
@@ -1919,8 +2355,53 @@ function BirdModal({ bird, onClose, unlocked }) {
   const [notice, setNotice] = useState('')
   // 基础手绘图是否真实可用：null = 检测中，false = 缺失（不显示切换按钮）
   const [cartoonAvailable, setCartoonAvailable] = useState(null)
+  // 详情弹窗内的鸟鸣试听：只在有本地音频时出现喇叭按钮
+  const [audioPlaying, setAudioPlaying] = useState(false)
+  const audioRef = useRef(null)
   const fileInputRef = useRef(null)
   const noticeTimerRef = useRef(null)
+
+  function stopAudio() {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.pause()
+    audioRef.current = null
+    setAudioPlaying(false)
+  }
+
+  // 换鸟或关闭弹窗时停止试听，避免声音残留
+  useEffect(() => () => stopAudio(), [])
+
+  function handlePlaySound() {
+    if (audioPlaying) {
+      stopAudio()
+      return
+    }
+    if (!bird.audioUrl) return
+
+    stopAudio()
+    const audio = new Audio(bird.audioUrl)
+    audio.preload = 'auto'
+    audioRef.current = audio
+
+    const finish = () => {
+      audio.pause()
+      if (audioRef.current === audio) audioRef.current = null
+      setAudioPlaying(false)
+    }
+
+    audio.addEventListener('ended', finish)
+    audio.addEventListener('error', () => {
+      console.error(`[知啾] 音频加载失败：${bird.audioUrl}`)
+      finish()
+    })
+
+    setAudioPlaying(true)
+    audio.play().catch((error) => {
+      console.error(`[知啾] 音频播放失败：${bird.audioUrl}`, error?.message)
+      finish()
+    })
+  }
 
   // 换鸟时重置形态与轮播，并读取该鸟在 IndexedDB 中的本地图片
   useEffect(() => {
@@ -2119,7 +2600,11 @@ function BirdModal({ bird, onClose, unlocked }) {
           </div>
         )}
 
-        <div className="relative aspect-square w-full overflow-hidden bg-transparent">
+        <div
+          className={`relative aspect-square w-full overflow-hidden bg-transparent ${
+            audioPlaying ? 'bird-audio-pulse' : ''
+          }`}
+        >
           {isUserSlide ? (
             <img
               key={currentUserImage?.id}
@@ -2134,7 +2619,11 @@ function BirdModal({ bird, onClose, unlocked }) {
               prefer={effectiveMode}
               formImageUrl={formImageUrl}
               alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
-              className="h-full w-full animate-fade-in bg-white/60 object-cover"
+              className={`h-full w-full ${
+                effectiveMode === 'cartoon'
+                  ? 'bird-sketch-alive'
+                  : 'animate-fade-in'
+              } bg-white/60 object-cover`}
               fetchPriority="high"
               loading="eager"
             />
@@ -2223,8 +2712,29 @@ function BirdModal({ bird, onClose, unlocked }) {
 
         <div className="px-5 pb-5 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <h3 className="min-w-0 text-[21px] font-semibold leading-[1.3] text-leaf-800">
-              {bird.name}
+            <h3 className="flex min-w-0 items-center gap-2 text-[21px] font-semibold leading-[1.3] text-leaf-800">
+              <span className="truncate">{bird.name}</span>
+              {bird.audioUrl && (
+                <button
+                  type="button"
+                  onClick={handlePlaySound}
+                  aria-pressed={audioPlaying}
+                  aria-label={
+                    audioPlaying
+                      ? `停止播放${bird.name}的叫声`
+                      : `播放${bird.name}的叫声`
+                  }
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+                    audioPlaying
+                      ? 'bg-leaf-700 text-white'
+                      : 'bg-leaf-50 text-leaf-700 hover:bg-leaf-100 active:bg-leaf-100'
+                  }`}
+                >
+                  <span aria-hidden="true" className="text-[12px] leading-none">
+                    {audioPlaying ? '⏸' : '🔊'}
+                  </span>
+                </button>
+              )}
             </h3>
             <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
               {bird.activity?.includes('day') && (

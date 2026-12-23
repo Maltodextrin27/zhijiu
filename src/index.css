@@ -82,6 +82,71 @@
       transform: translateY(0);
     }
   }
+
+  /* 图鉴详情：手绘图轻微呼吸 */
+  @keyframes bird-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.015);
+    }
+  }
+
+  /* 播放鸟鸣：外圈声波扩散 */
+  @keyframes bird-sonar {
+    from {
+      opacity: 0.5;
+      transform: scale(0.84);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.12);
+    }
+  }
+
+  /* 解锁新鸟：盖章回弹 */
+  @keyframes stamp-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.9) rotate(-1.5deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.03) rotate(0.6deg);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+  }
+
+  /* 解锁新鸟：微光扫过 */
+  @keyframes sheen-sweep {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(120%);
+    }
+  }
+
+  /* 标题区探头小鸟：被点一下时轻轻跳一下 */
+  @keyframes bird-hop {
+    0% {
+      transform: translateY(0) scale(1);
+    }
+    35% {
+      transform: translateY(-7px) scale(1.05) rotate(-3deg);
+    }
+    65% {
+      transform: translateY(-2px) scale(1.02) rotate(2deg);
+    }
+    100% {
+      transform: translateY(0) scale(1) rotate(0deg);
+    }
+  }
 }
 
 @layer base {
@@ -243,6 +308,483 @@
     background-color: #fbfdfc;
     box-shadow: inset 0 1px 2px rgba(46, 79, 74, 0.1);
   }
+
+  /* 图鉴详情：手绘图呼吸微动效（实拍图只保留淡入） */
+  .bird-sketch-alive {
+    transform-origin: 50% 60%;
+    animation:
+      fade-in 0.25s ease-out,
+      bird-breathe 3.8s ease-in-out 0.25s infinite;
+  }
+
+  /* 播放鸟鸣时，图片外圈扩散声波 */
+  .bird-audio-pulse::after {
+    content: '';
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    border: 2px solid rgba(79, 133, 99, 0.45);
+    animation: bird-sonar 1.8s ease-out infinite;
+    pointer-events: none;
+  }
+
+  /* 解锁仪式感：盖章回弹 + 微光扫过 */
+  .unlock-stamp {
+    animation: stamp-in 0.55s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  }
+
+  .unlock-sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.75) 50%,
+      transparent 65%
+    );
+    transform: translateX(-120%);
+    animation: sheen-sweep 1.15s ease-out 0.3s both;
+  }
+
+  /* 标题区探头小鸟：三层分工
+     外层 stage = 显隐与逃跑轨迹（无翻转）
+     中层 .bird-page = 翻页式翻进翻出（perspective 在最外层给出视距）
+     内层 img = 透明手绘图 + 镜像 + 轻微动作 */
+  .bird-peek-stage {
+    /* 右侧边界：停在「杭州常见鸟类」的「杭」字之前。
+       JS 会按当前鸟的宽高重算并覆盖这个值（鸟放大了，位移相应收窄） */
+    --peek-travel: 62px;
+    perspective: 800px;
+    /* 入场显隐交给翻页层：stage 直接到位，否则前 200ms 还要再淡一次，翻转就看不清了。
+       prefers-reduced-motion 下会改回淡入淡出 */
+    will-change: opacity;
+  }
+
+  .bird-hop {
+    animation: bird-hop 520ms ease-out;
+  }
+
+  /* ---- 按鸟类类型的行为动画（挂在动作层，只负责位移，不管透明度与翻转）
+     约定：0% 就在「知啾」原位起步，100% 停在终态并 forwards 保持，绝不向上飞出 ---- */
+  .bird-act-hop {
+    animation: act-hop 2.4s ease-in-out forwards;
+  }
+
+  .bird-act-peek {
+    animation: act-peek 2.2s ease-in-out forwards;
+  }
+
+  .bird-act-trot {
+    animation: act-trot 2.4s ease-in-out forwards;
+  }
+
+  .bird-act-stroll {
+    animation: act-stroll 4.4s ease-in-out forwards;
+  }
+
+  /* 翻页层：只负责 3D 翻转与透明度，绝不和位移 / 镜像写在一起 */
+  .bird-page {
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    /* 以底边附近为轴：像一张纸片从下往上立起来翻正 */
+    transform-origin: 50% 80%;
+    border-radius: 12px;
+    animation:
+      bird-page-in 560ms cubic-bezier(0.22, 0.9, 0.3, 1) both,
+      bird-page-out 450ms cubic-bezier(0.45, 0, 0.55, 1) forwards,
+      bird-page-paper 560ms ease-out both;
+    /* 第二个动画（翻出）在行为收尾前 450ms 才启动；纸片底色只陪入场 */
+    animation-delay: 0ms, var(--page-out-delay, 999999ms), 0ms;
+  }
+
+  /* 入场：从几乎立起来的纸片翻正，起始就 0.75 不透明，保证整段翻转都看得见 */
+  @keyframes bird-page-in {
+    0% {
+      transform: rotateX(-78deg) rotateY(-25deg) scale(0.88);
+      opacity: 0.75;
+    }
+    60% {
+      transform: rotateX(10deg) rotateY(0deg) scale(1.03);
+      opacity: 1;
+    }
+    82% {
+      transform: rotateX(-3deg) rotateY(0deg) scale(0.995);
+      opacity: 1;
+    }
+    100% {
+      transform: rotateX(0deg) rotateY(0deg) scale(1);
+      opacity: 1;
+    }
+  }
+
+  /* 纸片质感：极淡的纸底 + 柔和投影，翻正即隐去，不留卡片框 */
+  @keyframes bird-page-paper {
+    0% {
+      background-color: rgba(255, 255, 255, 0.5);
+      box-shadow: 0 10px 18px -12px rgba(46, 79, 74, 0.5);
+    }
+    70% {
+      background-color: rgba(255, 255, 255, 0.16);
+    }
+    100% {
+      background-color: rgba(255, 255, 255, 0);
+      box-shadow: none;
+    }
+  }
+
+  @keyframes bird-page-out {
+    0% {
+      transform: rotateX(0deg) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: rotateX(-86deg) scale(0.94);
+      opacity: 0;
+    }
+  }
+
+  /* 被点一下：按鸟类行为分四种离开节奏。
+     位移与淡出都写在最外层 stage，--flee-x 由 JS 按「当前走到哪」算出到活动边界的确切距离（px） */
+  .bird-flee-dash {
+    --flee-lift: -8px;
+    animation: bird-flee-out 420ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  /* 鸭 / 秧鸡 / 雉类：只是稍微加速，继续向前从右边界离开 */
+  .bird-flee-forward {
+    --flee-lift: -3px;
+    animation: bird-flee-out 640ms cubic-bezier(0.45, 0, 0.75, 0.35) forwards;
+  }
+
+  /* 鸊鷉：继续向前游走，保持轻快的速度感 */
+  .bird-flee-swim {
+    --flee-lift: -2px;
+    animation: bird-flee-out 540ms cubic-bezier(0.4, 0, 0.8, 0.4) forwards;
+  }
+
+  /* 鹭 / 猛禽：不急不躁，慢慢缩回左侧消失 */
+  .bird-flee-calm {
+    --flee-lift: -1px;
+    animation: bird-flee-out 900ms cubic-bezier(0.33, 0, 0.25, 1) forwards;
+  }
+
+  @keyframes bird-flee-out {
+    0% {
+      transform: translateX(0) translateY(0);
+      opacity: 1;
+    }
+    30% {
+      transform: translateX(calc(var(--flee-x) * 0.2))
+        translateY(var(--flee-lift, -6px));
+      opacity: 1;
+    }
+    60% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(var(--flee-x)) translateY(-2px);
+      opacity: 0;
+    }
+  }
+
+  /* 逃跑期间冻住行为层当前帧：既停掉后续行为，也不会把鸟拉回原位 */
+  .bird-peek-stage.is-fleeing .bird-action {
+    animation-play-state: paused !important;
+  }
+
+  /* 逃跑时翻页层立刻归位（万一是在翻入中途被点），不让鸟以半张纸片的姿态跑掉 */
+  .bird-peek-stage.is-fleeing .bird-page {
+    animation: none !important;
+  }
+
+  .bird-act-probe {
+    animation: act-probe 6.8s ease-in-out forwards;
+  }
+
+  .bird-act-swim {
+    animation: act-swim 3.4s ease-in-out forwards;
+  }
+
+  .bird-act-waddle {
+    animation: act-waddle 3.2s ease-in-out forwards;
+  }
+
+  /* 动作层默认暂停：等外层淡入（.is-visible）时才起跑，避免隐藏期间把动画播完。
+     必须写在 animation 简写之后，否则会被简写重置成 running。
+     preserve-3d：让内层翻页层吃到 stage 上的 perspective */
+  .bird-action {
+    animation-play-state: paused;
+    transform-style: preserve-3d;
+  }
+
+  .bird-peek-stage.is-visible .bird-action {
+    animation-play-state: running;
+  }
+
+  /* 连续向前蹦跶：从「知啾」原位向右一跳一跳，到「杭」前（翻出交给翻页层） */
+  @keyframes act-hop {
+    0% {
+      transform: translateX(0) translateY(0);
+    }
+    12% {
+      transform: translateX(calc(var(--peek-travel) * 0.14)) translateY(-10px);
+    }
+    22% {
+      transform: translateX(calc(var(--peek-travel) * 0.3)) translateY(0);
+    }
+    36% {
+      transform: translateX(calc(var(--peek-travel) * 0.46)) translateY(-9px);
+    }
+    48% {
+      transform: translateX(calc(var(--peek-travel) * 0.62)) translateY(0);
+    }
+    60% {
+      transform: translateX(calc(var(--peek-travel) * 0.74)) translateY(-7px);
+    }
+    72% {
+      transform: translateX(calc(var(--peek-travel) * 0.84)) translateY(0);
+    }
+    86% {
+      transform: translateX(calc(var(--peek-travel) * 0.94)) translateY(-4px);
+    }
+    100% {
+      transform: translateX(var(--peek-travel)) translateY(0);
+    }
+  }
+
+  /* 在「知啾」原位斜着探头，停留后由翻页层翻出 */
+  @keyframes act-peek {
+    0% {
+      transform: translateX(0) rotate(-10deg);
+    }
+    28% {
+      transform: translateX(calc(var(--peek-travel) * 0.12)) rotate(-6deg);
+    }
+    44% {
+      transform: translateX(calc(var(--peek-travel) * 0.1)) rotate(-9deg);
+    }
+    60% {
+      transform: translateX(calc(var(--peek-travel) * 0.14)) rotate(-6deg);
+    }
+    72% {
+      transform: translateX(calc(var(--peek-travel) * 0.1)) rotate(-8deg);
+    }
+    100% {
+      transform: translateX(calc(var(--peek-travel) * 0.12)) rotate(-7deg);
+    }
+  }
+
+  /* 小碎步快跑：原地起步，点头停顿再加速，一直跑到「杭」前停下（翻出交给翻页层） */
+  @keyframes act-trot {
+    0% {
+      transform: translateX(0) translateY(0) rotate(0deg);
+    }
+    8% {
+      transform: translateX(calc(var(--peek-travel) * 0.06)) translateY(-3px)
+        rotate(-2deg);
+    }
+    18% {
+      transform: translateX(calc(var(--peek-travel) * 0.14)) translateY(0)
+        rotate(0deg);
+    }
+    28% {
+      transform: translateX(calc(var(--peek-travel) * 0.28)) translateY(-3px)
+        rotate(2deg);
+    }
+    38% {
+      transform: translateX(calc(var(--peek-travel) * 0.28)) translateY(0)
+        rotate(0deg);
+    }
+    48% {
+      transform: translateX(calc(var(--peek-travel) * 0.4)) translateY(-2px)
+        rotate(-1deg);
+    }
+    58% {
+      transform: translateX(calc(var(--peek-travel) * 0.54)) translateY(0)
+        rotate(0deg);
+    }
+    68% {
+      transform: translateX(calc(var(--peek-travel) * 0.68)) translateY(-2px)
+        rotate(1deg);
+    }
+    80% {
+      transform: translateX(calc(var(--peek-travel) * 0.82)) translateY(0)
+        rotate(0deg);
+    }
+    90% {
+      transform: translateX(calc(var(--peek-travel) * 0.92)) translateY(-2px)
+        rotate(-1deg);
+    }
+    100% {
+      transform: translateX(var(--peek-travel)) translateY(0) rotate(0deg);
+    }
+  }
+
+  /* 闲庭信步：原地起步缓慢平稳走向「杭」前，只有轻微点头起伏，不左右大摇 */
+  @keyframes act-stroll {
+    0% {
+      transform: translateX(0) translateY(0) rotate(0deg);
+    }
+    14% {
+      transform: translateX(calc(var(--peek-travel) * 0.12)) translateY(-1.5px)
+        rotate(-0.8deg);
+    }
+    30% {
+      transform: translateX(calc(var(--peek-travel) * 0.28)) translateY(0)
+        rotate(0deg);
+    }
+    46% {
+      transform: translateX(calc(var(--peek-travel) * 0.44)) translateY(-1.5px)
+        rotate(0.8deg);
+    }
+    62% {
+      transform: translateX(calc(var(--peek-travel) * 0.6)) translateY(0)
+        rotate(0deg);
+    }
+    78% {
+      transform: translateX(calc(var(--peek-travel) * 0.78)) translateY(-1px)
+        rotate(-0.5deg);
+    }
+    92% {
+      transform: translateX(calc(var(--peek-travel) * 0.92)) translateY(0)
+        rotate(0deg);
+    }
+    100% {
+      transform: translateX(var(--peek-travel)) translateY(0) rotate(0deg);
+    }
+  }
+
+  /* 鹭类等：留在「知啾」原位慢速探头，轻微呼吸 / 歪头，停留足够长时间 */
+  @keyframes act-probe {
+    0% {
+      transform: translateX(0) translateY(2px) rotate(-4deg);
+    }
+    10% {
+      transform: translateX(0) translateY(0) rotate(-2deg);
+    }
+    22% {
+      transform: translateX(0) translateY(2px) rotate(-5deg);
+    }
+    34% {
+      transform: translateX(0) translateY(1px) rotate(-3deg);
+    }
+    46% {
+      transform: translateX(0) translateY(2px) rotate(-5deg);
+    }
+    58% {
+      transform: translateX(0) translateY(1px) rotate(-3deg);
+    }
+    70% {
+      transform: translateX(0) translateY(2px) rotate(-5deg);
+    }
+    82% {
+      transform: translateX(0) translateY(1px) rotate(-4deg);
+    }
+    92% {
+      transform: translateX(0) translateY(2px) rotate(-4.5deg);
+    }
+    100% {
+      transform: translateX(0) translateY(0) rotate(-3deg);
+    }
+  }
+
+  /* 涉禽：原地起步，轻微上下浮动游向「杭」前 */
+  @keyframes act-swim {
+    0% {
+      transform: translateX(0) translateY(0);
+    }
+    14% {
+      transform: translateX(calc(var(--peek-travel) * 0.14)) translateY(-2px);
+    }
+    28% {
+      transform: translateX(calc(var(--peek-travel) * 0.3)) translateY(1px);
+    }
+    42% {
+      transform: translateX(calc(var(--peek-travel) * 0.44)) translateY(-2px);
+    }
+    56% {
+      transform: translateX(calc(var(--peek-travel) * 0.58)) translateY(1px);
+    }
+    70% {
+      transform: translateX(calc(var(--peek-travel) * 0.72)) translateY(-1px);
+    }
+    84% {
+      transform: translateX(calc(var(--peek-travel) * 0.86)) translateY(1px);
+    }
+    100% {
+      transform: translateX(var(--peek-travel)) translateY(0);
+    }
+  }
+  /* 鸭类：原地起步摇摆走到「杭」前 */
+  @keyframes act-waddle {
+    0% {
+      transform: translateX(0) rotate(0deg);
+    }
+    12% {
+      transform: translateX(calc(var(--peek-travel) * 0.1)) rotate(-7deg);
+    }
+    26% {
+      transform: translateX(calc(var(--peek-travel) * 0.24)) rotate(7deg);
+    }
+    40% {
+      transform: translateX(calc(var(--peek-travel) * 0.4)) rotate(-7deg);
+    }
+    54% {
+      transform: translateX(calc(var(--peek-travel) * 0.56)) rotate(7deg);
+    }
+    68% {
+      transform: translateX(calc(var(--peek-travel) * 0.72)) rotate(-6deg);
+    }
+    82% {
+      transform: translateX(calc(var(--peek-travel) * 0.86)) rotate(6deg);
+    }
+    92% {
+      transform: translateX(calc(var(--peek-travel) * 0.94)) rotate(-3deg);
+    }
+    100% {
+      transform: translateX(var(--peek-travel)) rotate(0deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bird-sketch-alive,
+    .bird-audio-pulse::after,
+    .unlock-stamp,
+    .unlock-sheen::after {
+      animation: none !important;
+    }
+
+    /* 减少动态效果：取消位移与弹跳，只保留淡入淡出与静态状态 */
+    .logo-flip-card {
+      transition: opacity 300ms ease;
+    }
+
+    .logo-flip-card.is-flipped {
+      transform: none;
+    }
+
+    .bird-flee-dash,
+    .bird-flee-forward,
+    .bird-flee-swim,
+    .bird-flee-calm,
+    .bird-page,
+    .bird-hop,
+    .bird-act-hop,
+    .bird-act-peek,
+    .bird-act-trot,
+    .bird-act-stroll,
+    .bird-act-probe,
+    .bird-act-swim,
+    .bird-act-waddle {
+      animation: none !important;
+    }
+
+    .bird-peek-stage {
+      transition: opacity 320ms ease;
+    }
+  }
 }
 
 @layer utilities {
@@ -253,6 +795,27 @@
     letter-spacing: 1px;
     line-height: 1.1;
     white-space: nowrap;
+  }
+
+  /* 「知啾」标题：日历翻页式消失 / 翻回，保留占位不挤压下方内容 */
+  .logo-title-tap {
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    perspective: 520px;
+  }
+
+  .logo-flip-card {
+    display: inline-block;
+    transform-origin: 50% 0%;
+    backface-visibility: hidden;
+    transition:
+      transform 560ms cubic-bezier(0.4, 0.05, 0.2, 1),
+      opacity 520ms ease;
+  }
+
+  .logo-flip-card.is-flipped {
+    transform: rotateX(-92deg) translateZ(-8px) scale(0.98);
+    opacity: 0;
   }
 
   .hide-scrollbar {
