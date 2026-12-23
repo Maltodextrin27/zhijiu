@@ -579,6 +579,31 @@ const FORM_CONFIG = {
   黑翅鸢: [{ label: '成鸟', suffix: '' }, { label: '亚成鸟', suffix: '_j' }],
   小鸊鷉: [{ label: '繁殖羽', suffix: '' }, { label: '非繁殖羽', suffix: '_nb' }],
   普通鸬鹚: [{ label: '繁殖羽', suffix: '' }, { label: '非繁殖羽', suffix: '_nb' }],
+  // 新增的形态（依据本地图片补充）：赤膀鸭 / 绿翅鸭 / 琵嘴鸭 雌鸟，凤头鸊鷉 / 牛背鹭 / 池鹭 非繁殖羽
+  赤膀鸭: [
+    { label: '雄鸟', suffix: '' },
+    { label: '雌鸟', suffix: '_f' },
+  ],
+  绿翅鸭: [
+    { label: '雄鸟', suffix: '' },
+    { label: '雌鸟', suffix: '_f' },
+  ],
+  琵嘴鸭: [
+    { label: '雄鸟', suffix: '' },
+    { label: '雌鸟', suffix: '_f' },
+  ],
+  凤头鸊鷉: [
+    { label: '繁殖羽', suffix: '' },
+    { label: '非繁殖羽', suffix: '_nb' },
+  ],
+  牛背鹭: [
+    { label: '繁殖羽', suffix: '' },
+    { label: '非繁殖羽', suffix: '_nb' },
+  ],
+  池鹭: [
+    { label: '繁殖羽', suffix: '' },
+    { label: '非繁殖羽', suffix: '_nb' },
+  ],
   白腹蓝鹟: [
     { label: '雄鸟', suffix: '' },
     { label: '雌鸟', suffix: '_f' },

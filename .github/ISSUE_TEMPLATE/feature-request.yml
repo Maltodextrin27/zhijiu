@@ -1,0 +1,40 @@
+name: 功能建议
+description: 对题目、图鉴或使用体验提出建议
+title: '[功能建议] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        当前项目阶段是「先把访问稳定下来、把内容征集跑通」，所以会优先处理影响使用的问题。
+        建议先搜索一下是否已有相似 Issue。
+  - type: textarea
+    id: description
+    attributes:
+      label: 需求描述
+      description: 你希望增加或改动什么？
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 在什么情况下会用到？现在的做法有什么不便？
+    validations:
+      required: false
+  - type: dropdown
+    id: help
+    attributes:
+      label: 是否愿意参与
+      options:
+        - 愿意提交 PR
+        - 可以帮忙测试
+        - 只是提建议
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 Issue，没有重复建议
+          required: true

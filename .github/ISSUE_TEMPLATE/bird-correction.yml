@@ -1,0 +1,60 @@
+name: 鸟种纠错
+description: 报告鸟种名称、分类、分布、特征、题目或音频中的错误
+title: '[鸟种纠错] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢纠错！提交前建议先看 [CONTRIBUTING.md](https://github.com/Maltoextrin27/zhijiu/blob/main/CONTRIBUTING.md)。
+        请尽量附上可核对的依据，方便快速确认。
+  - type: input
+    id: bird-name
+    attributes:
+      label: 鸟种中文名
+      placeholder: 例如：红嘴蓝鹊
+    validations:
+      required: true
+  - type: dropdown
+    id: error-type
+    attributes:
+      label: 问题类型
+      options:
+        - 鸟种名称 / 分类
+        - 分布 / 栖息地
+        - 识别特征描述
+        - 形态（雌雄 / 幼鸟）
+        - 图片有误
+        - 音频 / 声音描述
+        - 题目或解析
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 现在这里写的是什么？你认为应该是什么？
+      placeholder: 说明具体位置（图鉴卡片 / 第几题）与错误内容
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 依据 / 参考链接
+      description: 图鉴、论文、观鸟记录、权威站点等
+    validations:
+      required: false
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截图（可选）
+      description: 可以直接把截图拖进输入框
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 本次反馈不涉及敏感鸟种的具体点位
+          required: true

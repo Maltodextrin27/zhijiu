@@ -1,0 +1,87 @@
+name: 图片贡献
+description: 投稿原创或已授权的鸟类图片（实拍 / 手绘）
+title: '[图片贡献] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        投稿前请先阅读 [CONTRIBUTING.md](https://github.com/Maltoextrin27/zhijiu/blob/main/CONTRIBUTING.md) 中的「图片贡献」一节。
+        图片请**直接拖进下方输入框**（尽量原图）；审核通过后会压缩为 WebP 并在 [CREDITS.md](https://github.com/Maltoextrin27/zhijiu/blob/main/CREDITS.md) 署名。
+  - type: input
+    id: bird-name
+    attributes:
+      label: 鸟种中文名
+      placeholder: 例如：白腹蓝鹟
+    validations:
+      required: true
+  - type: dropdown
+    id: image-type
+    attributes:
+      label: 图片类型
+      options:
+        - 实拍
+        - 手绘
+        - 其他（请在备注说明）
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: 作者署名
+      description: 真名、笔名或 GitHub 用户名均可；如不希望公开个人信息，请注明「匿名」
+      placeholder: 例如：鸟友 A / @username
+    validations:
+      required: true
+  - type: dropdown
+    id: license
+    attributes:
+      label: 授权范围
+      options:
+        - 仅授权本项目非商业展示
+        - CC BY 4.0
+        - CC BY-NC-SA 4.0
+        - 其他（请在备注中说明）
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: 拍摄地
+      description: 敏感物种（猛禽、鸮、繁殖巢位等）只填到「区 / 公园」级别，不要写具体点位
+      placeholder: 例如：杭州市西湖区 / 某某公园
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: 拍摄时间
+      placeholder: 例如：2026-04
+    validations:
+      required: false
+  - type: textarea
+    id: images
+    attributes:
+      label: 图片
+      description: 把图片拖到这里，可一次上传多张；如有多张请注明对应的鸟种与形态（雄 / 雌 / 幼）
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 备注
+      description: 拍摄情境、形态说明、授权补充等
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 请确认
+      options:
+        - label: 图片为本人原创，或已获得原作者明确授权
+          required: true
+        - label: 未使用诱拍（回放 / 食物引诱）、未拍摄圈养个体、非盗图
+          required: true
+        - label: 已去除图片 EXIF 中的 GPS 定位信息
+          required: true
+        - label: 敏感鸟种仅提供到「区 / 公园」级别的地点
+          required: true

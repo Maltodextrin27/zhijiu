@@ -153,7 +153,8 @@ const NEWBIRD_IMAGE_FRONTLOAD = 5
 function buildSessionQuestions(levelId, unlocked) {
   const levelBirds = getLevelBirds(levelId)
   const isNewUser = unlocked.size === 0
-  const beginners = ALL_BIRDS.filter((b) => b.level === '入门')
+  // 与答题池保持同一数据源（quizBirdsByLevel），不混入旧的 levelsData 关卡数组
+  const beginners = quizBirdsByLevel.beginner ?? []
 
   // 阶段顺序：beginner=0 < advanced=1 < master=2（用于判定"低阶段"补偿池）
   const STAGE_ORDER = { beginner: 0, advanced: 1, master: 2 }
@@ -182,9 +183,26 @@ function buildSessionQuestions(levelId, unlocked) {
   const push = (question) => {
     if (picked.length >= QUESTIONS_PER_LEVEL) return
     if (question.id && usedIds.has(question.id)) return
+    // 同一局同一只鸟只出一次：自带题与自动图片题共用这一套判重
+    if (question.birdName && usedBirdNames.has(question.birdName)) return
     picked.push(question)
     usedIds.add(question.id)
     if (question.birdName) usedBirdNames.add(question.birdName)
+  }
+
+  // 自动图片题补位排序：优先已经出现过的分类，其次其它分类
+  // （同难度已由 levelBirds = quizBirdsByLevel[levelId] 保证）
+  const preferredFirst = (list) => {
+    const categories = new Set(
+      picked.map((question) => question.bird?.category).filter(Boolean),
+    )
+    const same = []
+    const rest = []
+    list.forEach((bird) => {
+      if (categories.has(bird.category)) same.push(bird)
+      else rest.push(bird)
+    })
+    return [...shuffle(same), ...shuffle(rest)]
   }
 
   if (isNewUser) {
@@ -253,22 +271,20 @@ function buildSessionQuestions(levelId, unlocked) {
   fillFrom(reviewed.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
   fillFrom(coreFresh.flatMap((bird) => bird.questions.map((q) => toQuestion(q, bird))))
 
-  // 仍有空位：用自动图片题兜底
+  // 仍有空位：用自动图片题兜底（同分类优先）
   while (picked.length < QUESTIONS_PER_LEVEL && imageCandidates.length >= 4) {
     const remaining = imageCandidates.filter((b) => !usedBirdNames.has(b.name))
     if (remaining.length === 0) break
-    const bird = shuffle(remaining)[0]
+    const bird = preferredFirst(remaining)[0]
     push(generateImageQuestion(bird, levelId))
   }
 
   // 图片题保底：名额不足时，替换已选中的非图片题
   let imageCount = picked.filter((q) => q.optionImages).length
   if (imageCount < MIN_IMAGE_QUESTIONS && imageCandidates.length >= 4) {
-    const spareImages = shuffle(
-      imageCandidates
-        .filter((b) => !usedBirdNames.has(b.name))
-        .map((b) => generateImageQuestion(b, levelId)),
-    )
+    const spareImages = preferredFirst(
+      imageCandidates.filter((b) => !usedBirdNames.has(b.name)),
+    ).map((b) => generateImageQuestion(b, levelId))
     for (const imageQuestion of spareImages) {
       if (imageCount >= MIN_IMAGE_QUESTIONS) break
       const target = [...picked].reverse().find((q) => !q.optionImages)
@@ -333,18 +349,23 @@ function BirdImage({
   formImageUrl,
   fit = 'cover',
 }) {
+  // 候选顺序：形态图 → 基础实拍图 → 基础手绘图，逐级回退
+  // （形态图缺失/加载失败时绝不能吞掉基础图）
   let ordered
   if (formImageUrl) {
-    // 形态切换覆盖：实拍模式直接用形态实拍图；手绘模式优先形态卡通风，找不到再回退实拍
-    const cartoonUrl = formImageUrl.replace('.webp', '_cartoon.webp')
-    ordered = prefer === 'cartoon' ? [cartoonUrl, formImageUrl] : [formImageUrl]
+    const formCartoonUrl = formImageUrl.replace(/\.webp$/, '_cartoon.webp')
+    ordered =
+      prefer === 'cartoon'
+        ? [formCartoonUrl, formImageUrl, bird?.realImg, bird?.cartoonImg]
+        : [formImageUrl, bird?.realImg, bird?.cartoonImg]
   } else {
     ordered =
       prefer === 'real'
         ? [bird?.realImg, bird?.cartoonImg]
         : [bird?.cartoonImg, bird?.realImg]
   }
-  const candidates = ordered.filter(Boolean)
+  // 去重且剔除空值，保证 src 一定有值（没有值就直接走占位卡，不进入 loading）
+  const candidates = [...new Set(ordered.filter(Boolean))]
   const chainKey = formImageUrl
     ? `${bird?.name ?? ''}|${prefer}|form:${formImageUrl}`
     : `${bird?.name ?? ''}|${prefer}`
@@ -1885,20 +1906,23 @@ function BirdPeekCard({ bird, onClose }) {
 }
 
 function BirdModal({ bird, onClose, unlocked }) {
-  const [mode, setMode] = useState('cartoon')
+  // 图片模式：real 实拍 / cartoon 手绘
+  const [mode, setMode] = useState('real')
   // 顶部形态标签：只负责切换官方形态，不参与轮播
   const [activeFormIndex, setActiveFormIndex] = useState(0)
   // 轮播位置：0 = 当前官方形态图，1..n = 我的上传
   const [slideIndex, setSlideIndex] = useState(0)
   const [isClosing, setIsClosing] = useState(false)
-  // 本地上传图（IndexedDB），依次追加在官方形态图之后
+  // 本地上传图（IndexedDB），依次追加在官方图之后
   const [userImages, setUserImages] = useState([])
   const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState('')
+  // 基础手绘图是否真实可用：null = 检测中，false = 缺失（不显示切换按钮）
+  const [cartoonAvailable, setCartoonAvailable] = useState(null)
   const fileInputRef = useRef(null)
   const noticeTimerRef = useRef(null)
 
-  // 换鸟时重置到默认形态与官方图，并读取该鸟在 IndexedDB 中的本地图片
+  // 换鸟时重置形态与轮播，并读取该鸟在 IndexedDB 中的本地图片
   useEffect(() => {
     let cancelled = false
     setActiveFormIndex(0)
@@ -1919,6 +1943,27 @@ function BirdModal({ bird, onClose, unlocked }) {
     }
   }, [])
 
+  // 探测基础手绘图：只有真实存在时才提供「切换手绘图」
+  useEffect(() => {
+    if (!bird.cartoonImg) {
+      setCartoonAvailable(false)
+      return undefined
+    }
+    let cancelled = false
+    setCartoonAvailable(null)
+    const probe = new Image()
+    probe.onload = () => {
+      if (!cancelled) setCartoonAvailable(true)
+    }
+    probe.onerror = () => {
+      if (!cancelled) setCartoonAvailable(false)
+    }
+    probe.src = assetUrl(bird.cartoonImg)
+    return () => {
+      cancelled = true
+    }
+  }, [bird.cartoonImg])
+
   // 无多形态配置的鸟视为一张默认官方图
   const officialForms =
     bird.forms?.length > 0 ? bird.forms : [{ label: '', imageUrl: undefined }]
@@ -1926,14 +1971,15 @@ function BirdModal({ bird, onClose, unlocked }) {
   const formLabel = currentForm?.label ?? ''
   const formImageUrl = currentForm?.imageUrl
   const userImageCount = userImages.length
-  // 轮播序列：第 0 张为当前官方形态图，后续为用户上传图
   const totalSlides = 1 + userImageCount
   const safeIndex = Math.min(slideIndex, totalSlides - 1)
   const isUserSlide = safeIndex > 0
   const currentUserImage = isUserSlide ? userImages[safeIndex - 1] : null
-  // 只有存在用户上传图时才显示左右翻页按钮
   const showPager = userImageCount > 0
-  const label = mode === 'cartoon' ? '手绘图' : '实拍图'
+  // 手绘图不可用时强制实拍，避免出现假的「切换」入口
+  const canSwitchImage = cartoonAvailable === true
+  const effectiveMode = canSwitchImage ? mode : 'real'
+  const label = effectiveMode === 'cartoon' ? '手绘图' : '实拍图'
   const isUnlocked = unlocked?.has?.(bird.id)
 
   const showNotice = (text) => {
@@ -1948,91 +1994,58 @@ function BirdModal({ bird, onClose, unlocked }) {
     setTimeout(onClose, 200)
   }
 
-  const goToSlide = (index) => {
-    setSlideIndex(((index % totalSlides) + totalSlides) % totalSlides)
-  }
-
-  const showPrevSlide = () => {
-    if (showPager) goToSlide(safeIndex - 1)
-  }
-
-  const showNextSlide = () => {
-    if (showPager) goToSlide(safeIndex + 1)
-  }
-
-  // 点击形态标签：只切换官方形态图，并把轮播拉回第 0 张
+  // 切换形态只改变文字与形态图，图片本身由 BirdImage 负责逐级回退
   const handleFormChange = (index) => {
     setActiveFormIndex(index)
     setSlideIndex(0)
   }
 
-  // 选择文件后：压缩 → 写入图库（绑定当前鸟种与形态）→ 回读数据库并翻到新图
-  const handleFiles = async (fileList) => {
-    const picked = Array.from(fileList ?? [])
-    // Windows 上部分图片 file.type 为空，按扩展名兜底识别
-    const files = picked.filter(
-      (file) =>
-        file.type.startsWith('image/') ||
-        /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name ?? ''),
-    )
-    console.info('[详情] 选择文件', {
-      birdName: bird.name,
-      total: picked.length,
-      accepted: files.length,
-      detail: picked.map((file) => ({
-        name: file.name,
-        type: file.type || '(空)',
-        size: file.size,
-      })),
-    })
-    if (files.length === 0) {
-      showNotice('没有识别到图片文件，请重新选择')
-      return
-    }
+  const handleSwitchClick = () => {
+    if (!canSwitchImage) return
+    setMode((prev) => (prev === 'cartoon' ? 'real' : 'cartoon'))
+  }
 
-    const startIndex = 1 + userImageCount
+  const goToSlide = (next) => {
+    setSlideIndex(((next % totalSlides) + totalSlides) % totalSlides)
+  }
+  const showPrevSlide = () => goToSlide(safeIndex - 1)
+  const showNextSlide = () => goToSlide(safeIndex + 1)
+
+  // 选择文件后：压缩 → 写入图库 → 回读数据库并翻到新图
+  const handleFiles = async (fileList) => {
+    const files = Array.from(fileList ?? [])
+    if (files.length === 0) return
     setUploading(true)
-    const records = []
-    let failed = 0
     try {
-      for (let i = 0; i < files.length; i += 1) {
+      const records = []
+      let failed = 0
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index]
         try {
-          const dataUrl = await compressImageToDataUrl(files[i])
-          const addedAt = Date.now() + i
+          const dataUrl = await compressImageToDataUrl(file)
           records.push({
-            id: `${addedAt}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+            id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
             birdName: bird.name,
             formLabel,
             imageType: 'real',
             dataUrl,
-            addedAt,
+            addedAt: Date.now(),
           })
         } catch (error) {
           failed += 1
-          console.error('[详情] 单张图片压缩失败', files[i].name, error)
+          console.error('[详情] 图片处理失败', file?.name, error)
         }
       }
-
-      if (records.length > 0) {
-        await addUserImages(records)
+      if (records.length === 0) {
+        showNotice('图片读取失败，请换一张试试')
+        return
       }
-
-      // 以数据库为准重新读取该鸟的图片
+      const saved = await addUserImages(records)
       const list = await getBirdUserImages(bird.name)
-      const saved = list.filter((item) =>
-        records.some((record) => record.id === item.id),
-      ).length
-      console.info('[详情] 上传后回读数据库', {
-        birdName: bird.name,
-        records: records.length,
-        saved,
-        stored: list.length,
-      })
       setUserImages(list)
-      if (saved > 0) {
-        // 自动翻到刚上传的第一张
-        setSlideIndex(Math.min(startIndex, list.length))
-      }
+      const startIndex =
+        list.findIndex((image) => records.some((record) => record.id === image.id)) + 1
+      if (startIndex > 0) setSlideIndex(startIndex)
       if (isMemoryMode()) {
         showNotice('本地存储不可用（隐私模式？），图片仅保留在当前页面')
       } else if (saved < records.length) {
@@ -2050,7 +2063,6 @@ function BirdModal({ bird, onClose, unlocked }) {
 
   const handleFileChange = (event) => {
     handleFiles(event.target.files)
-    // 清空 value，保证再次选择同一张图也能触发 change
     event.target.value = ''
   }
 
@@ -2060,12 +2072,7 @@ function BirdModal({ bird, onClose, unlocked }) {
     await deleteUserImage(currentUserImage.id)
     const next = userImages.filter((image) => image.id !== currentUserImage.id)
     setUserImages(next)
-    // 删除后停在相邻图；删完自动回到官方图
     setSlideIndex(Math.min(safeIndex, next.length))
-  }
-
-  const handleSwitchClick = () => {
-    setMode((prev) => (prev === 'cartoon' ? 'real' : 'cartoon'))
   }
 
   return (
@@ -2078,14 +2085,14 @@ function BirdModal({ bird, onClose, unlocked }) {
         type="button"
         aria-label="关闭弹窗"
         onClick={handleClose}
-        className="absolute inset-0 bg-[#1f2328]/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[#1f2328]/45 backdrop-blur-[2px]"
       />
 
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`${bird.name}详情`}
-        className={`animate-fade-in relative w-full max-w-[340px] overflow-hidden rounded-[24px] bg-white/90 shadow-[0_12px_40px_-12px_rgba(31,35,40,0.16)] backdrop-blur-xl transition-all duration-200 ${
+        aria-label={`${bird.name} 详情`}
+        className={`relative z-10 max-h-full w-full max-w-[340px] overflow-y-auto rounded-[26px] bg-[#f7f9f7]/95 shadow-[0_24px_60px_-24px_rgba(31,35,40,0.45)] ring-1 ring-white/60 backdrop-blur-xl transition-all duration-200 ${
           isClosing ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
         }`}
       >
@@ -2122,12 +2129,14 @@ function BirdModal({ bird, onClose, unlocked }) {
             />
           ) : (
             <BirdImage
-              key={`${bird.id}-${mode}-${activeFormIndex}`}
+              key={`${bird.id}-${effectiveMode}-${activeFormIndex}`}
               bird={bird}
-              prefer={mode}
+              prefer={effectiveMode}
               formImageUrl={formImageUrl}
               alt={`${bird.name}${formLabel ? ` — ${formLabel}` : ''} — ${label}`}
               className="h-full w-full animate-fade-in bg-white/60 object-cover"
+              fetchPriority="high"
+              loading="eager"
             />
           )}
 
@@ -2190,16 +2199,16 @@ function BirdModal({ bird, onClose, unlocked }) {
                 <TrashIcon className="h-3.5 w-3.5" />
                 删除当前图
               </button>
-            ) : (
+            ) : canSwitchImage ? (
               <button
                 type="button"
                 onClick={handleSwitchClick}
                 className="flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-2 text-[12px] font-medium text-leaf-700 shadow-[0_4px_14px_rgba(31,35,40,0.08)] backdrop-blur-md transition-colors hover:bg-white active:bg-white"
               >
                 <SwitchIcon className="h-3.5 w-3.5" />
-                切换为{mode === 'real' ? '手绘图' : '实拍图'}
+                切换为{effectiveMode === 'real' ? '手绘图' : '实拍图'}
               </button>
-            )}
+            ) : null}
           </div>
 
           <input
@@ -2219,19 +2228,17 @@ function BirdModal({ bird, onClose, unlocked }) {
             </h3>
             <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
               {bird.activity?.includes('day') && (
-                <DayIcon
-                  className="h-[20px] w-[20px]"
-                  title="白天活动"
-                />
+                <DayIcon className="h-[20px] w-[20px]" title="白天活动" />
               )}
               {bird.activity?.includes('night') && (
-                <NightIcon
-                  className="h-[20px] w-[20px]"
-                  title="夜间活动"
-                />
+                <NightIcon className="h-[20px] w-[20px]" title="夜间活动" />
               )}
               {bird.activity?.includes('crepuscular') && (
-                <span className="text-[14px] leading-none" title="晨昏活动" aria-label="晨昏活动">
+                <span
+                  className="text-[14px] leading-none"
+                  title="晨昏活动"
+                  aria-label="晨昏活动"
+                >
                   🌇
                 </span>
               )}
@@ -2248,7 +2255,8 @@ function BirdModal({ bird, onClose, unlocked }) {
               )}
               <span
                 className={`rounded-full px-2.5 py-1 text-[12px] font-medium leading-none ${
-                  RESIDENCY_STYLES[bird.residency] ?? 'bg-surface-muted text-ink-soft'
+                  RESIDENCY_STYLES[bird.residency] ??
+                  'bg-surface-muted text-ink-soft'
                 }`}
               >
                 {bird.residency}
