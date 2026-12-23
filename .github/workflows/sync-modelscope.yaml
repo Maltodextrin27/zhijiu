@@ -8,13 +8,14 @@ on:
 permissions:
   contents: read
 
-# 连续推送时只跑最新一次，避免两个 job 同时 force push 互相打架
+# 连续推送时只跑最新一次，避免两次部署互相覆盖
 concurrency:
   group: modelscope-sync
   cancel-in-progress: true
 
 env:
-  MODELSCOPE_STUDIO: Maltoextrin27/zhijiu
+  # 注意：魔搭账号是 Maltodextrin27（少写 d 会 404，git 直接 exit 128）
+  MODELSCOPE_STUDIO: Maltodextrin27/zhijiu
 
 jobs:
   deploy:
@@ -33,10 +34,8 @@ jobs:
         run: |
           npm install
           npm run build
-          # 占位文件，防止魔搭因目录为空拒绝
-          touch dist/.keep
 
-      - name: Push to ModelScope Studio
+      - name: Push build to ModelScope Studio
         env:
           MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
         run: |
@@ -48,57 +47,49 @@ jobs:
           fi
 
           REMOTE="https://oauth2:${MODELSCOPE_TOKEN}@www.modelscope.cn/studios/${MODELSCOPE_STUDIO}.git"
+          STUDIO_DIR="$RUNNER_TEMP/studio"
 
-          cd dist
-          git init -q
-          # 显式配置身份：runner 上没配 user.email 会让 git commit 直接退出 128
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Deploy ${GITHUB_SHA::7} to ModelScope"
-          git remote add origin "$REMOTE"
-
-          echo "== 检查创空间仓库连通性 =="
-          if ! git ls-remote origin > /tmp/lsremote.log 2>&1; then
-            cat /tmp/lsremote.log
-            echo "::error::无法访问 ${MODELSCOPE_STUDIO}.git，请确认 MODELSCOPE_TOKEN 有效、账号名与创空间名正确"
+          # 魔搭的默认分支是受保护分支，禁止 force push，所以必须克隆后在其历史之上提交
+          if ! git clone --depth=1 "$REMOTE" "$STUDIO_DIR" 2>/tmp/clone.log; then
+            cat /tmp/clone.log
+            echo "::error::无法克隆 ${MODELSCOPE_STUDIO}.git，请确认 token 有效、账号名与创空间名正确"
             exit 1
           fi
 
-          # 探测创空间实际使用的分支，避免推到 master 但它读的是 main
-          DEFAULT_BRANCH="$(git ls-remote --symref origin HEAD 2>/dev/null \
-            | awk '/^ref:/{print $2}' \
-            | sed 's#refs/heads/##' | head -n1)"
-          echo "创空间默认分支：${DEFAULT_BRANCH:-未探测到}"
+          cd "$STUDIO_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if [ -n "$DEFAULT_BRANCH" ]; then
-            TARGETS="$DEFAULT_BRANCH"
+          TARGET_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+          echo "创空间分支：${TARGET_BRANCH}"
+
+          # 清掉上一版产物，但保留魔搭自己的部署配置（ms_deploy.json / README 等）
+          find . -mindepth 1 -maxdepth 1 \
+            ! -name '.git' \
+            ! -name 'ms_deploy.json' \
+            ! -name 'README*' \
+            -exec rm -rf {} +
+
+          cp -a "$GITHUB_WORKSPACE/dist/." .
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "::notice::产物没有变化，跳过推送"
           else
-            TARGETS="master main"
+            git commit -m "Deploy ${GITHUB_SHA::7} to ModelScope"
+            git push origin "HEAD:${TARGET_BRANCH}"
           fi
 
-          # 创空间仓库可能被改过（改标题、简介、部署记录），所以这里只强制覆盖产物，
-          # 不做 merge、也不受 non-fast-forward 影响
-          for BRANCH in $TARGETS; do
-            echo "→ 强制覆盖分支 ${BRANCH}"
-            if git push -f origin "HEAD:${BRANCH}"; then
-              echo "::notice::已同步到 ModelScope（${BRANCH}）"
-              exit 0
-            fi
-          done
-
-          echo "::error::推送到 ModelScope 失败，请查看上方 git 报错"
-          exit 1
-
       - name: Trigger ModelScope Deployment
-        # 魔搭一般在 push 后自动构建，这里只是兜底触发；接口不可用时不阻断同步
-        continue-on-error: true
         env:
           MODELSCOPE_TOKEN: ${{ secrets.MODELSCOPE_TOKEN }}
         run: |
-          sleep 3
-          curl -sS -X POST \
+          set -euo pipefail
+          # 静态创空间 push 后需要主动触发一次构建，否则线上仍是旧产物
+          RESULT="$(curl -sS -X POST \
             "https://www.modelscope.cn/openapi/v1/studios/${MODELSCOPE_STUDIO}/deploy" \
             -H "Authorization: Bearer ${MODELSCOPE_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{}' || echo "触发接口不可用，已跳过（push 后魔搭会自行构建）"
+            -d '{}')"
+          echo "$RESULT"
+          echo "$RESULT" | grep -q '"success":true'
