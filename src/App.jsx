@@ -7,6 +7,7 @@ import {
   getAllUserImages,
   getBirdUserImages,
   isMemoryMode,
+  replaceAllUserImages,
   updateUserImage,
 } from './userBirdImageDB.js'
 
@@ -717,6 +718,25 @@ function GalleryIcon({ className = '' }) {
 }
 
 // 活动时间图标：内联 SVG，24×24 线描，缩小时不丢线
+function BackupIcon({ className = '' }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 3.5v9" />
+      <path d="M8.5 9.5L12 13l3.5-3.5" />
+      <path d="M4.5 15v3.5A1.5 1.5 0 006 20h12a1.5 1.5 0 001.5-1.5V15" />
+    </svg>
+  )
+}
+
 function DayIcon({ className = '' }) {
   return (
     <svg
@@ -2110,6 +2130,7 @@ function DexPage({ onBack, unlocked, onReset }) {
   const [toastKey, setToastKey] = useState(0)
   const [tab, setTab] = useState('all')
   const [galleryOpen, setGalleryOpen] = useState(false)
+  const [backupOpen, setBackupOpen] = useState(false)
 
   const visibleBirds = ALL_BIRDS.filter((bird) => {
     if (tab === 'all') return true
@@ -2168,7 +2189,7 @@ function DexPage({ onBack, unlocked, onReset }) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-28 pt-3">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 pb-36 pt-3">
         <p className="text-[12px] leading-[1.6] text-ink-soft">
           答对题目即可点亮卡片，点击已点亮的鸟可以查看详情。
         </p>
@@ -2241,16 +2262,29 @@ function DexPage({ onBack, unlocked, onReset }) {
         </div>
       )}
 
-      {/* 右下角悬浮入口：相对手机界面容器定位，桌面居中预览时也贴在手机框右下角 */}
-      <button
-        type="button"
-        onClick={() => setGalleryOpen(true)}
-        aria-label="打开我的图库"
-        className="absolute bottom-6 right-5 z-40 flex items-center gap-2 rounded-full bg-[#2e4f4a] px-4 py-3 text-[13px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(46,79,74,0.55)] transition-transform active:scale-[0.97]"
-      >
-        <GalleryIcon className="h-4 w-4" />
-        我的图库
-      </button>
+      {/* 右下角悬浮入口：备份/恢复在上，我的图库在下，垂直间距 12px */}
+      <div className="absolute bottom-6 right-5 z-40 flex flex-col items-end gap-3">
+        <button
+          type="button"
+          onClick={() => setBackupOpen(true)}
+          aria-label="打开备份与恢复"
+          className="flex items-center gap-2 rounded-full bg-white/85 px-4 py-2.5 text-[12px] font-medium text-[#2e4f4a] shadow-[0_8px_22px_-10px_rgba(46,79,74,0.4)] ring-1 ring-white/70 backdrop-blur-md transition-transform active:scale-[0.97]"
+        >
+          <BackupIcon className="h-4 w-4" />
+          备份/恢复
+        </button>
+        <button
+          type="button"
+          onClick={() => setGalleryOpen(true)}
+          aria-label="打开我的图库"
+          className="flex items-center gap-2 rounded-full bg-[#2e4f4a] px-4 py-3 text-[13px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(46,79,74,0.55)] transition-transform active:scale-[0.97]"
+        >
+          <GalleryIcon className="h-4 w-4" />
+          我的图库
+        </button>
+      </div>
+
+      {backupOpen && <BackupSheet onClose={() => setBackupOpen(false)} />}
 
       {galleryOpen && (
         <BirdGalleryModal
@@ -3040,6 +3074,238 @@ const IMAGE_TYPE_OPTIONS = [
   { value: 'real', label: '实拍' },
   { value: 'cartoon', label: '手绘' },
 ]
+
+// 备份/恢复：导出或导入本地进度 + 我的图库，纯本地操作，不请求后端
+const BACKUP_VERSION = 1
+const PROGRESS_KEY_PREFIX = 'zhijiu.'
+
+function BackupSheet({ onClose }) {
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const fileInputRef = useRef(null)
+  const toastTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
+  }, [])
+
+  const showToast = (text) => {
+    setToast(text)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setToast(''), 2600)
+  }
+
+  // 收集所有本项目前缀的 localStorage 键（当前是 zhijiu.progress.v1，按前缀收集避免漏）
+  const collectProgress = () => {
+    const data = {}
+    try {
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index)
+        if (key && key.startsWith(PROGRESS_KEY_PREFIX)) {
+          data[key] = localStorage.getItem(key)
+        }
+      }
+    } catch (error) {
+      console.error('[备份] 读取进度失败', error)
+    }
+    return data
+  }
+
+  const handleExport = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const userImages = await getAllUserImages()
+      const now = new Date()
+      const pad = (value) => String(value).padStart(2, '0')
+      const payload = {
+        version: BACKUP_VERSION,
+        exportedAt: now.toISOString(),
+        localStorage: collectProgress(),
+        userImages: userImages.map((record) => ({
+          id: record.id,
+          birdName: record.birdName,
+          formLabel: record.formLabel,
+          imageType: record.imageType,
+          dataUrl: record.dataUrl,
+          addedAt: record.addedAt,
+        })),
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `zhijiu-backup-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(
+        now.getDate(),
+      )}-${pad(now.getHours())}${pad(now.getMinutes())}.json`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      showToast(`备份已导出（${userImages.length} 张图片）`)
+    } catch (error) {
+      console.error('[备份] 导出失败', error)
+      showToast('导出失败，请重试')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleImportFile = async (file) => {
+    if (!file || busy) return
+    setBusy(true)
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+      const storage = parsed?.localStorage
+      const images = parsed?.userImages
+      if (
+        parsed?.version !== BACKUP_VERSION ||
+        !storage ||
+        typeof storage !== 'object' ||
+        Array.isArray(storage) ||
+        !Array.isArray(images)
+      ) {
+        showToast('不是有效的知啾备份文件')
+        return
+      }
+      if (!window.confirm('导入将覆盖当前进度与我的图库，是否继续？')) return
+
+      // 1. 恢复进度相关键
+      let storageCount = 0
+      try {
+        Object.entries(storage).forEach(([key, value]) => {
+          if (typeof key === 'string' && key.startsWith(PROGRESS_KEY_PREFIX) && typeof value === 'string') {
+            localStorage.setItem(key, value)
+            storageCount += 1
+          }
+        })
+      } catch (error) {
+        console.error('[备份] 写入进度失败', error)
+      }
+
+      // 2. 校验图片记录，无效 dataUrl 跳过并计数
+      let skipped = 0
+      const valid = []
+      images.forEach((record) => {
+        if (!record || typeof record.dataUrl !== 'string' || !record.dataUrl.startsWith('data:image/')) {
+          skipped += 1
+          return
+        }
+        valid.push({
+          id:
+            typeof record.id === 'string' && record.id
+              ? record.id
+              : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          birdName: typeof record.birdName === 'string' ? record.birdName : '',
+          formLabel: typeof record.formLabel === 'string' ? record.formLabel : '',
+          imageType: record.imageType === 'cartoon' ? 'cartoon' : 'real',
+          dataUrl: record.dataUrl,
+          addedAt: Number(record.addedAt) || Date.now(),
+        })
+      })
+
+      // 3. 整体替换图库
+      const restored = await replaceAllUserImages(valid)
+      const skipText = skipped > 0 ? `，跳过 ${skipped} 张无效图片` : ''
+      if (isMemoryMode()) {
+        window.alert(
+          `进度已恢复，图片已导入当前会话，但本地存储不可用（隐私模式），刷新后会丢失${skipText}。`,
+        )
+      } else {
+        showToast(`已恢复 ${storageCount} 项进度、${restored} 张图片${skipText}`)
+      }
+      setTimeout(() => window.location.reload(), isMemoryMode() ? 0 : 700)
+    } catch (error) {
+      console.error('[备份] 导入失败', error)
+      showToast('导入失败：文件格式不正确')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="absolute inset-0 z-50 flex items-center justify-center p-6">
+      <button
+        type="button"
+        aria-label="关闭备份菜单"
+        onClick={onClose}
+        className="absolute inset-0 bg-[#1f2328]/40 backdrop-blur-[2px]"
+      />
+      <div className="animate-fade-in relative z-10 w-[min(90%,360px)] rounded-[24px] bg-[#f7f9f7]/95 p-5 shadow-[0_24px_60px_-24px_rgba(31,35,40,0.45)] ring-1 ring-white/60 backdrop-blur-xl">
+        <div className="pr-10">
+          <h3 className="text-[16px] font-semibold text-leaf-800">备份 / 恢复</h3>
+          <p className="mt-1 text-[12px] leading-[1.6] text-ink-soft">
+            导出会把图鉴进度与我的图库打包成一个 JSON 文件，仅保存在本地。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="关闭"
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/70 text-ink-soft transition-colors hover:bg-white"
+        >
+          <CloseIcon className="h-4 w-4" />
+        </button>
+        <div className="mt-4 space-y-2">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={busy}
+            className="flex w-full items-center gap-3 rounded-2xl bg-white/85 px-4 py-3 text-left transition-colors hover:bg-white active:bg-white disabled:opacity-60"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f5e9] text-leaf-700">
+              <BackupIcon className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-medium text-ink">导出数据</span>
+              <span className="block text-[11px] leading-[1.5] text-ink-soft">
+                进度 keys + 我的图库全部图片
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={busy}
+            className="flex w-full items-center gap-3 rounded-2xl bg-white/85 px-4 py-3 text-left transition-colors hover:bg-white active:bg-white disabled:opacity-60"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f5e9] text-leaf-700">
+              <UploadIcon className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-medium text-ink">导入恢复</span>
+              <span className="block text-[11px] leading-[1.5] text-ink-soft">
+                从备份 JSON 覆盖当前进度与图库
+              </span>
+            </span>
+          </button>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => {
+            handleImportFile(event.target.files?.[0])
+            event.target.value = ''
+          }}
+        />
+        {toast && (
+          <div className="pointer-events-none absolute inset-x-0 -top-12 flex justify-center px-6">
+            <div className="animate-fade-in rounded-full bg-black/70 px-4 py-2 text-center text-[12px] text-white">
+              {toast}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 // 我的图库：批量上传本地图片，逐张整理所属鸟种、形态、实拍/手绘类型，或删除
 function BirdGalleryModal({ onClose, unlocked }) {

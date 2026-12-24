@@ -453,6 +453,47 @@ export async function updateUserImage(id, patch) {
   }
 }
 
+// 用备份数据整体替换图库：先清空再写入，保证与备份完全一致
+export async function replaceAllUserImages(records) {
+  const list = Array.isArray(records) ? records.filter((record) => record?.id) : []
+
+  return withDatabase(async (db) => {
+    if (!db) {
+      memoryStore.clear()
+      list.forEach((record) => memoryStore.set(record.id, record))
+      console.warn(`${LOG} 已整体替换内存图库（刷新会丢失）`, list.length, '条')
+      return list.length
+    }
+
+    return new Promise((resolve, reject) => {
+      let tx
+      try {
+        tx = db.transaction(STORE_NAME, 'readwrite')
+      } catch (error) {
+        console.error(`${LOG} 创建导入事务失败`, error)
+        reject(error)
+        return
+      }
+      tx.oncomplete = () => {
+        console.info(`${LOG} 导入事务完成，共`, list.length, '条')
+        resolve(list.length)
+      }
+      tx.onerror = () => {
+        console.error(`${LOG} 导入事务出错`, tx.error)
+        reject(tx.error ?? new Error('导入事务出错'))
+      }
+      tx.onabort = () => {
+        console.error(`${LOG} 导入事务被中止`, tx.error)
+        reject(tx.error ?? new Error('导入事务被中止'))
+      }
+
+      const store = tx.objectStore(STORE_NAME)
+      store.clear()
+      list.forEach((record) => store.put(record))
+    })
+  })
+}
+
 export async function deleteUserImage(id) {
   try {
     await withDatabase(async (db) => {
